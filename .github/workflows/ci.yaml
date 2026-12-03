@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install nats-server (for the JetStream integration test)
+        run: |
+          curl -sfL https://github.com/nats-io/nats-server/releases/download/v2.15.3/nats-server-v2.15.3-linux-amd64.tar.gz | tar xz
+          sudo mv nats-server-v2.15.3-linux-amd64/nats-server /usr/local/bin/
+      - run: pip install -e ".[dev,otel,nats,mcp]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest

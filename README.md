@@ -1,0 +1,130 @@
+# necsora-core
+
+Shared runtime for [Necsora](https://necsora.com) components. One call gives a FastAPI app that follows the [Necsora conventions](https://github.com/necsora/conventions):
+
+- **Structured JSON logs** with `correlationId`, `tenantId`, `traceId`
+- **`X-Correlation-Id`** read, generated when missing, and returned in every response
+- **Problem Details (RFC 9457)** for every error, including validation errors, 404s and unexpected failures (internal details are never leaked)
+- **OIDC authentication**: JWT validation against the issuer's JWKS, scopes, tenant (`tid`), agents acting on behalf of users (`act`)
+- **`/health`, `/ready`, `/version`** with pluggable readiness checks
+- **OpenTelemetry tracing**, enabled when the `otel` extra is installed and `OTEL_EXPORTER_OTLP_ENDPOINT` is set
+- **Events**: CloudEvents envelope, transactional outbox, relay to NATS JetStream (or in-memory), idempotent consumers
+- **MCP server** generated from the API: every `/v1` operation becomes a tool for agents, with the same auth, scopes and errors
+- **Test helpers**: a local issuer that signs tokens, so tests need no external identity provider
+
+Components are normally generated from [`component-template`](https://github.com/necsora/component-template), which already uses this library.
+
+## Install
+
+```bash
+pip install "necsora-core @ git+https://github.com/necsora/necsora-core@v0.2.0"
+# extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora/necsora-core@v0.2.0"
+```
+
+## Usage
+
+```python
+from typing import Annotated
+
+from fastapi import Depends
+from necsora_core import ComponentSettings, NotFound, Principal, create_app, require_scopes
+
+settings = ComponentSettings()  # reads standard env variables
+app = create_app(name="notes", version="0.1.0", settings=settings)
+
+CanRead = Annotated[Principal, Depends(require_scopes("notes:read", tenant=True))]
+
+
+@app.get("/v1/notes/{note_id}")
+async def get_note(note_id: str, principal: CanRead):
+    raise NotFound(f"Note {note_id} does not exist")
+```
+
+The response is:
+
+```json
+{
+  "type": "https://necsora.com/problems/not-found",
+  "title": "Resource not found",
+  "status": 404,
+  "instance": "/v1/notes/42",
+  "detail": "Note 42 does not exist",
+  "correlationId": "01JF3Q7Z8K2M4N6P8R0T2V4X6Z"
+}
+```
+
+## Events
+
+```python
+from necsora_core.events import EventBus, EventTables, broker_from_url
+
+tables = EventTables(Base.metadata)  # outbox + processed_events, created by your migrations
+bus = EventBus(component="notes", engine=engine, tables=tables, broker=broker_from_url(BUS_URL))
+
+# Producer: the event is written to the outbox in the same transaction as the change
+with Session(engine) as session:
+    session.add(note)
+    bus.publish(session, "com.necsora.notes.note.created", {"noteId": note.id}, subject=note.id)
+    session.commit()  # rollback -> no event
+
+
+# Consumer: runs at most once per event id, in a transaction that also records the event
+@bus.handler("com.necsora.identity.user.created")
+def on_user_created(session, event): ...
+
+
+await bus.start()  # app lifespan: connects, subscribes, starts the outbox relay
+await bus.stop()
+```
+
+- `BUS_URL=nats://...` uses NATS JetStream (stream `NECSORA`, subjects `necsora.>`, durable consumers, redelivery on failure, deduplication by event id). Without `BUS_URL` events stay in-process: fine for tests and local development, not durable.
+- Delivery is **at-least-once**; consumers are idempotent by construction.
+- Tenant and correlation ids flow from the request into the event and from the event into the consumer's logs.
+
+## MCP
+
+```python
+app = create_app(name="notes", version="0.2.0", settings=settings, mcp=True)
+```
+
+`/mcp` (Streamable HTTP, stateless) lists one tool per versioned operation, named after its `operationId`, with an input schema built from path, query and body parameters and hints derived from the HTTP method (`GET` read-only, `DELETE` destructive). A tool call performs the real HTTP request in-process, forwarding the agent's bearer token: scopes, tenant isolation, validation and Problem Details errors are exactly those of the API. The endpoint itself requires a valid token when `AUTH_MODE=oidc`.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `8080` | HTTP port |
+| `LOG_LEVEL` | `info` | `debug` · `info` · `warn` · `error` |
+| `AUTH_MODE` | `oidc` | `oidc`, or `none` for local development only |
+| `OIDC_ISSUER_URL` | — | Required with `AUTH_MODE=oidc` |
+| `OIDC_AUDIENCE` | — | Required with `AUTH_MODE=oidc` |
+| `OIDC_JWKS_URL` | discovered | Overrides OIDC discovery |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | — | Enables tracing (with the `otel` extra) |
+| `GIT_COMMIT` | `unknown` | Reported by `/version` |
+
+With `AUTH_MODE=none` every request is treated as an anonymous caller with all scopes in tenant `default`. Never use it in production.
+
+## Testing your component
+
+```python
+from fastapi.testclient import TestClient
+from necsora_core.testing import LocalIssuer
+
+issuer = LocalIssuer(audience="notes")
+issuer.install(app)
+client = TestClient(app)
+client.get("/v1/notes/1", headers=issuer.headers(scopes=["notes:read"], tenant="t-1"))
+```
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+ruff check . && ruff format --check .
+```
+
+## License
+
+[GNU AGPL-3.0](LICENSE), with the attribution requirement in [`NOTICE`](NOTICE).
