@@ -1,4 +1,5 @@
 # necsora-core
+# ![Copier](https://github.com/copier-org/copier/raw/master/img/copier-logotype.png)
 
 Shared runtime for [Necsora](https://necsora.com) components. One call gives a FastAPI app that follows the [Necsora conventions](https://github.com/necsora/conventions):
 
