@@ -1,5 +1,15 @@
-# ![Necsora](https://pbs.twimg.com/profile_images/2121696323283910656/AOvYIPN2_normal.jpg)
-# necsora-core
+[![Copier](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/copier-org/copier/master/img/badge/badge-grayscale-inverted-border-purple.json)](https://github.com/copier-org/copier)
+[![Gitpod ready-to-code](https://img.shields.io/badge/Gitpod-ready--to--code-blue?logo=gitpod)](https://gitpod.io/#https://github.com/copier-org/copier)
+[![codecov](https://codecov.io/gh/copier-org/copier/branch/master/graph/badge.svg)](https://codecov.io/gh/copier-org/copier)
+[![CI](https://github.com/copier-org/copier/workflows/CI/badge.svg)](https://github.com/copier-org/copier/actions?query=branch%3Amaster)
+[![Checked with mypy](http://www.mypy-lang.org/static/mypy_badge.svg)](http://mypy-lang.org/)
+![Python](https://img.shields.io/pypi/pyversions/copier?logo=python&logoColor=%23959DA5)
+[![PyPI](https://img.shields.io/pypi/v/copier?logo=pypi&logoColor=%23959DA5)](https://pypi.org/project/copier/)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Documentation Status](https://img.shields.io/readthedocs/copier/latest?logo=readthedocs)](https://copier.readthedocs.io/en/latest)
+[![Gurubase](https://img.shields.io/badge/Gurubase-Ask%20Copier%20Guru-006BFF)](https://gurubase.io/g/copier)
+# ![Necsora](https://pbs.twimg.com/profile_images/2121696323283910656/AOvYIPN2_normal.jpg)Necsora Core
+
 Shared runtime for [Necsora](https://necsora.com) components. One call gives a FastAPI app that follows the [Necsora conventions](https://github.com/necsora/conventions):
 
 - **Structured JSON logs** with `correlationId`, `tenantId`, `traceId`
