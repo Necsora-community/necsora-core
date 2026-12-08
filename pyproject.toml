@@ -29,7 +29,7 @@ dev = [
 ]
 
 [project.urls]
-Repository = "https://github.com/necsora/necsora-core"
+Repository = "https://github.com/necsora-community/necsora-core"
 
 [build-system]
 requires = ["hatchling>=1.26"]

@@ -10,7 +10,7 @@
 [![Gurubase](https://img.shields.io/badge/Gurubase-Ask%20Copier%20Guru-006BFF)](https://gurubase.io/g/copier)
 # ![Necsora](https://pbs.twimg.com/profile_images/2121696323283910656/AOvYIPN2_normal.jpg)Necsora Core
 
-Shared runtime for [Necsora](https://necsora.com) components. One call gives a FastAPI app that follows the [Necsora conventions](https://github.com/necsora/conventions):
+Shared runtime for [Necsora](https://necsora.com) components. One call gives a FastAPI app that follows the [Necsora conventions](https://github.com/necsora-community/necsora-conventions):
 
 - **Structured JSON logs** with `correlationId`, `tenantId`, `traceId`
 - **`X-Correlation-Id`** read, generated when missing, and returned in every response
@@ -22,14 +22,14 @@ Shared runtime for [Necsora](https://necsora.com) components. One call gives a F
 - **MCP server** generated from the API: every `/v1` operation becomes a tool for agents, with the same auth, scopes and errors
 - **Test helpers**: a local issuer that signs tokens, so tests need no external identity provider
 
-Components are normally generated from [`component-template`](https://github.com/necsora/component-template), which already uses this library.
+Components are normally generated from [`component-template`](https://github.com/necsora-community/component-template), which already uses this library.
 
 ## Install
 
 ```bash
-pip install "necsora-core @ git+https://github.com/necsora/necsora-core@v0.3.0"
+pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.3.0"
 # extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
-pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora/necsora-core@v0.3.0"
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.3.0"
 ```
 
 ## Usage
