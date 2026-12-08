@@ -1,9 +1,14 @@
 """MCP server generated from the component's own OpenAPI operations.
 
 Every versioned operation (``/v1/...``) with an ``operationId`` becomes an MCP tool with the
-same name. Calling a tool performs the real HTTP request against the component, in-process,
-forwarding the caller's bearer token: agents get exactly the same validation, scopes, tenant
-isolation and errors as any other client. Requires the ``mcp`` extra.
+same name. Tool hints come from the HTTP method; an operation that changes nothing although it
+is not a ``GET`` (a search or a validation sent as ``POST``) declares
+``x-necsora-read-only: true`` in its OpenAPI operation, e.g. in FastAPI
+``@router.post(..., openapi_extra={"x-necsora-read-only": True})``.
+
+Calling a tool performs the real HTTP request against the component, in-process, forwarding
+the caller's bearer token: agents get exactly the same validation, scopes, tenant isolation
+and errors as any other client. Requires the ``mcp`` extra.
 """
 
 import json
@@ -30,6 +35,7 @@ except ImportError:  # pragma: no cover
 VERSIONED_PATH = re.compile(r"^/v\d+/")
 HTTP_METHODS = ("get", "post", "put", "patch", "delete")
 FORWARDED_HEADERS = ("authorization", "x-correlation-id")
+READ_ONLY_EXTENSION = "x-necsora-read-only"
 
 
 @dataclass
@@ -43,6 +49,11 @@ class ToolOperation:
     path_params: list[str] = field(default_factory=list)
     query_params: list[str] = field(default_factory=list)
     has_body: bool = False
+    read_only: bool = False
+
+    @property
+    def is_read_only(self) -> bool:
+        return self.read_only or self.method == "GET"
 
 
 def _resolve(node: Any, components: Mapping[str, Any], depth: int = 0) -> Any:
@@ -115,6 +126,7 @@ def operations_from_openapi(spec: Mapping[str, Any]) -> dict[str, ToolOperation]
                 path_params=path_params,
                 query_params=query_params,
                 has_body=body_schema is not None,
+                read_only=bool(operation.get(READ_ONLY_EXTENSION, False)),
             )
     return operations
 
@@ -220,9 +232,9 @@ def mount_mcp(
                     input_schema=op.input_schema,
                     annotations=types.ToolAnnotations(
                         title=op.title,
-                        read_only_hint=op.method == "GET",
+                        read_only_hint=op.is_read_only,
                         destructive_hint=op.method == "DELETE",
-                        idempotent_hint=op.method in ("GET", "PUT", "DELETE"),
+                        idempotent_hint=op.is_read_only or op.method in ("PUT", "DELETE"),
                         open_world_hint=False,
                     ),
                 )

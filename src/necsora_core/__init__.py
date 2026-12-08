@@ -13,7 +13,7 @@ from necsora_core.errors import (
 from necsora_core.ids import new_ulid
 from necsora_core.settings import ComponentSettings, ConfigurationError
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "BadRequest",

@@ -48,6 +48,15 @@ def build_app(issuer: LocalIssuer):
             raise NotFound(f"Note {note_id} does not exist")
         return {"id": note_id, "text": notes[(principal.tenant_id, note_id)], "verbose": verbose}
 
+    @app.post(
+        "/v1/notes/searches",
+        operation_id="searchNotes",
+        summary="Search notes",
+        openapi_extra={"x-necsora-read-only": True},
+    )
+    async def search_notes(body: NoteIn, principal: CanRead):
+        return {"items": [t for (tid, _), t in notes.items() if tid == principal.tenant_id]}
+
     @app.delete(
         "/v1/notes/{note_id}", status_code=204, operation_id="deleteNote", summary="Delete a note"
     )
@@ -91,7 +100,7 @@ def run_with_client(url: str, headers: dict[str, str], scenario):
 def test_operations_from_openapi_builds_schemas(server):
     _, _, app = server
     ops = operations_from_openapi(app.openapi())
-    assert set(ops) == {"createNote", "getNote", "deleteNote"}
+    assert set(ops) == {"createNote", "getNote", "deleteNote", "searchNotes"}
     get_note = ops["getNote"].input_schema
     assert get_note["required"] == ["note_id"]
     assert set(get_note["properties"]) == {"note_id", "verbose"}
@@ -108,8 +117,10 @@ def test_tools_are_listed_with_hints(server):
         return {tool.name: tool for tool in (await client.list_tools()).tools}
 
     tools = run_with_client(url, headers, scenario)
-    assert set(tools) == {"createNote", "getNote", "deleteNote"}
+    assert set(tools) == {"createNote", "getNote", "deleteNote", "searchNotes"}
     assert tools["getNote"].annotations.read_only_hint is True
+    assert tools["searchNotes"].annotations.read_only_hint is True  # POST marked read-only
+    assert tools["createNote"].annotations.read_only_hint is False
     assert tools["deleteNote"].annotations.destructive_hint is True
     assert "HTTP GET /v1/notes/{note_id}" in tools["getNote"].description
 

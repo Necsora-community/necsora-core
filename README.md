@@ -27,9 +27,9 @@ Components are normally generated from [`component-template`](https://github.com
 ## Install
 
 ```bash
-pip install "necsora-core @ git+https://github.com/necsora/necsora-core@v0.2.0"
+pip install "necsora-core @ git+https://github.com/necsora/necsora-core@v0.3.0"
 # extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
-pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora/necsora-core@v0.2.0"
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora/necsora-core@v0.3.0"
 ```
 
 ## Usage
@@ -95,10 +95,10 @@ await bus.stop()
 ## MCP
 
 ```python
-app = create_app(name="notes", version="0.2.0", settings=settings, mcp=True)
+app = create_app(name="notes", version="0.3.0", settings=settings, mcp=True)
 ```
 
-`/mcp` (Streamable HTTP, stateless) lists one tool per versioned operation, named after its `operationId`, with an input schema built from path, query and body parameters and hints derived from the HTTP method (`GET` read-only, `DELETE` destructive). A tool call performs the real HTTP request in-process, forwarding the agent's bearer token: scopes, tenant isolation, validation and Problem Details errors are exactly those of the API. The endpoint itself requires a valid token when `AUTH_MODE=oidc`.
+`/mcp` (Streamable HTTP, stateless) lists one tool per versioned operation, named after its `operationId`, with an input schema built from path, query and body parameters and hints derived from the HTTP method (`GET` read-only, `DELETE` destructive). A `POST` that changes nothing, such as a search or a validation, declares `openapi_extra={"x-necsora-read-only": True}` and its tool is marked read-only too. A tool call performs the real HTTP request in-process, forwarding the agent's bearer token: scopes, tenant isolation, validation and Problem Details errors are exactly those of the API. The endpoint itself requires a valid token when `AUTH_MODE=oidc`.
 
 ## Configuration
 
