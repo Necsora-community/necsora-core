@@ -18,6 +18,8 @@ from necsora_core.settings import ComponentSettings
 
 ALL_SCOPES = "*"
 DEFAULT_ALGORITHMS = ("RS256", "ES256", "EdDSA")
+# Some CDNs (e.g. Cloudflare) reject the default "Python-urllib" user agent.
+USER_AGENT = "necsora-core"
 
 KeyResolver = Callable[[str], Any]
 
@@ -54,13 +56,18 @@ class _JwksResolver:
 
     def _discover(self) -> str:
         url = f"{self._issuer}/.well-known/openid-configuration"
-        with urllib.request.urlopen(url, timeout=5) as response:  # noqa: S310
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
+        with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310
             return json.load(response)["jwks_uri"]
 
     def __call__(self, token: str) -> Any:
         with self._lock:
             if self._client is None:
-                self._client = jwt.PyJWKClient(self._jwks_url or self._discover(), lifespan=600)
+                self._client = jwt.PyJWKClient(
+                    self._jwks_url or self._discover(),
+                    lifespan=600,
+                    headers={"User-Agent": USER_AGENT},
+                )
         return self._client.get_signing_key_from_jwt(token).key
 
 

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-20
+
+### Fixed
+- OIDC discovery and JWKS downloads now send a `necsora-core` `User-Agent`. Behind Cloudflare the default `Python-urllib` one gets a 403, so modules could not fetch the issuer's keys through its public address.
+
 ## [0.4.0] - 2026-12-20
 
 Two levels of tenant, as in `necsora-conventions` 0.5.0: the **customer tenant** (the `tid` claim, which the caller cannot choose) and the **application tenant** (`{tenantId}` in the path, chosen by the calling application).
