@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-20
+
+### Added
+- Call log: every call to a `/vN/` operation is kept as a row of the new table `usage_calls` (declared by `UsageTables.calls`): time, customer, application tenant, user, agent token, method, operation, path, status, duration and correlation id. No body, no query string, no token. Rows are written in batches like the hourly counters and deleted after `USAGE_CALL_RETENTION_DAYS` (`usage_call_retention_days`, 90 by default). Calls without a valid token are logged with an empty customer and are never shown
+- `GET /v1/calls` (`listCalls`, from `usage_router`): the calling customer's own calls, newest first, with filters and cursor paging
+- `UsageMeter.record_call`, `calls`, `flush_calls`, `purge` and the `retention_days` and `max_pending_calls` arguments
+
+### Upgrade
+Add the `usage_calls` table to your migrations (the template's `0004_usage_calls` shows it) before running 0.6.0; without it the call rows cannot be written, which is logged but does not fail requests.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added

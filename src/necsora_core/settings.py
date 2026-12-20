@@ -26,6 +26,8 @@ class ComponentSettings(BaseSettings):
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
 
+    usage_call_retention_days: int = 90  # how long the call log (usage_calls) is kept
+
     otel_exporter_otlp_endpoint: str | None = None
     git_commit: str = "unknown"
 

@@ -71,7 +71,7 @@ The response is:
 from fastapi import APIRouter
 from necsora_core import TenantDep, UsageMeter, UsageTables, usage_router
 
-meter = UsageMeter(engine, UsageTables(Base.metadata))  # table usage_hourly, in your migrations
+meter = UsageMeter(engine, UsageTables(Base.metadata))  # tables usage_hourly and usage_calls, in your migrations
 app = create_app(name="notes", version="0.1.0", settings=settings, usage=meter)
 
 router = APIRouter(prefix="/tenants/{tenantId}")  # included with prefix="/v1"
@@ -84,10 +84,12 @@ def list_notes(principal: CanRead, tenant: TenantDep):
 
 
 app.include_router(router, prefix="/v1")
-app.include_router(usage_router("notes"), prefix="/v1")  # GET /v1/usage: the caller's own usage
+app.include_router(usage_router("notes"), prefix="/v1")  # GET /v1/usage and GET /v1/calls: the caller's own
 ```
 
 The customer tenant (`tid`) is who uses the component and who the usage is billed to; the application tenant is a customer of that application, chosen by it and opaque to the component. The same `tenantId` under two customers is two unrelated tenants. Every authenticated `/vN/` call is counted per hour, customer, tenant and operation (`GET /v1/tenants/{tenantId}/notes`), never by identifier.
+
+**Call log.** Every call to a `/vN/` operation is also kept as one row of `usage_calls`: when, customer, application tenant, the user (`sub`) and, for an agent, its token (`act.sub`), the operation and the real path, the status, the duration and the correlation id. Never the body, the query string or the token. Calls without a valid token are kept too, with an empty customer: they belong to nobody and no endpoint shows them. `GET /v1/calls` (operationId `listCalls`, scope `<component>:read`) lists the caller's customer's calls, newest first, with filters `tenantId`, `operation`, `status`, `errorsOnly`, `from`, `to` and paging by `limit` and `cursor` (`nextCursor` of the previous page). Rows older than `USAGE_CALL_RETENTION_DAYS` (90 by default) are deleted every hour; the hourly counters are kept. If the database is down the rows stay in memory (at most 50 000, the oldest are dropped).
 
 ## Calling other components
 

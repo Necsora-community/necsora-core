@@ -16,7 +16,7 @@ from necsora_core.settings import ComponentSettings, ConfigurationError
 from necsora_core.tenancy import TENANT_ID_PATTERN, Tenant, TenantDep, current_tenant
 from necsora_core.usage import UsageMeter, UsageTables, usage_router
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "TENANT_ID_PATTERN",

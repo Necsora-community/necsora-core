@@ -190,3 +190,140 @@ def test_usage_endpoint_is_account_level_and_needs_a_customer(client, issuer):
     no_customer = issuer.headers(scopes=["notes:read"], customer=None)
     assert client.get("/v1/usage", headers=no_customer).status_code == 403
     assert client.get("/v1/usage").status_code == 401
+
+
+# ---- call log ----------------------------------------------------------------------------
+
+
+def call_rows(parts):
+    engine, tables, meter = parts
+    meter.flush()
+    with engine.connect() as connection:
+        return list(connection.execute(select(tables.calls).order_by(tables.calls.c.id)))
+
+
+def test_every_versioned_call_is_logged_with_who_and_what(client, parts, issuer):
+    headers = issuer.headers(
+        scopes=["notes:read"], customer="marco", subject="user:7", actor="token:abc"
+    )
+    client.get("/v1/tenants/fit-point/notes?secret=1", headers=headers)
+    client.get("/v1/tenants/fit-point/missing", headers=headers)
+    first, second = call_rows(parts)
+    assert (first.customer_id, first.tenant_id, first.subject, first.actor) == (
+        "marco",
+        "fit-point",
+        "user:7",
+        "token:abc",
+    )
+    assert (first.method, first.operation, first.path, first.status) == (
+        "GET",
+        "GET /v1/tenants/{tenantId}/notes",
+        "/v1/tenants/fit-point/notes",
+        200,
+    )
+    assert first.at == NOW.replace(tzinfo=None) or first.at == NOW
+    assert first.correlation_id
+    assert second.status == 404
+    assert "secret" not in first.path  # never the query string
+
+
+def test_unauthenticated_calls_are_logged_but_belong_to_nobody(client, parts):
+    client.get("/health")  # not versioned
+    client.get("/v1/tenants/a/notes")
+    client.get("/v1/tenants/a/notes", headers={"Authorization": "Bearer junk"})
+    rows = call_rows(parts)
+    assert [(r.customer_id, r.subject, r.status) for r in rows] == [("", "", 401), ("", "", 401)]
+    _, _, meter = parts
+    assert meter.calls("") == []
+
+
+def test_the_log_does_not_change_the_counters(client, parts, issuer):
+    _, _, meter = parts
+    client.get("/v1/tenants/a/notes", headers=issuer.headers(scopes=["notes:read"], customer="m"))
+    assert [r.requests for r in meter.usage("m")] == [1]
+
+
+def test_calls_endpoint_returns_only_my_calls_newest_first(client, issuer):
+    marco = issuer.headers(scopes=["notes:read"], customer="marco", subject="user:1")
+    luisa = issuer.headers(scopes=["notes:read"], customer="luisa", subject="user:2")
+    client.get("/v1/tenants/a/notes", headers=marco)
+    client.get("/v1/tenants/b/notes", headers=luisa)
+    client.get("/v1/tenants/a/missing", headers=marco)
+    items = client.get("/v1/calls", headers=marco).json()["items"]
+    assert [i["path"] for i in items] == ["/v1/tenants/a/missing", "/v1/tenants/a/notes"]
+    assert {i["subject"] for i in items} == {"user:1"}
+    assert items[0]["tenantId"] == "a" and items[0]["durationMs"] >= 0
+
+
+def test_calls_endpoint_filters_and_pages(client, issuer):
+    headers = issuer.headers(scopes=["notes:read"], customer="marco")
+    for _ in range(3):
+        client.get("/v1/tenants/a/notes", headers=headers)
+    client.get("/v1/tenants/b/notes", headers=headers)
+    client.get("/v1/tenants/a/missing", headers=headers)
+
+    first = client.get("/v1/calls", params={"limit": 2}, headers=headers).json()
+    assert len(first["items"]) == 2 and first["nextCursor"] == first["items"][-1]["id"]
+    second = client.get(
+        "/v1/calls", params={"limit": 2, "cursor": first["nextCursor"]}, headers=headers
+    ).json()
+    third = client.get(
+        "/v1/calls", params={"limit": 2, "cursor": second["nextCursor"]}, headers=headers
+    ).json()
+    seen = [i["id"] for page in (first, second, third) for i in page["items"]]
+    assert len(seen) == len(set(seen)) == 5  # a call is logged once it has been answered
+    assert third["nextCursor"] is None
+
+    errors = client.get("/v1/calls", params={"errorsOnly": "true"}, headers=headers).json()
+    assert [i["status"] for i in errors["items"]] == [404]
+    only_b = client.get("/v1/calls", params={"tenantId": "b"}, headers=headers).json()
+    assert [i["path"] for i in only_b["items"]] == ["/v1/tenants/b/notes"]
+
+
+def test_calls_endpoint_is_account_level_and_needs_a_customer(client, issuer):
+    operation = client.app.openapi()["paths"]["/v1/calls"]["get"]
+    assert operation["operationId"] == "listCalls"
+    assert operation["x-necsora-account-level"] is True
+    no_customer = issuer.headers(scopes=["notes:read"], customer=None)
+    assert client.get("/v1/calls", headers=no_customer).status_code == 403
+    assert client.get("/v1/calls").status_code == 401
+
+
+def test_old_calls_are_purged(parts, clock):
+    _, _, meter = parts
+    meter.retention_days = 90
+    kwargs = dict(
+        customer_id="m", tenant_id=None, subject="u", actor=None, method="GET",
+        operation="GET /v1/x", path="/v1/x", status=200, duration_ms=1, correlation_id=None,
+    )  # fmt: skip
+    clock.now = NOW - timedelta(days=100)
+    meter.record_call(**kwargs)
+    clock.now = NOW - timedelta(days=10)
+    meter.record_call(**kwargs)
+    clock.now = NOW
+    meter.flush()
+    assert meter.purge() == 1
+    assert len(meter.calls("m", since=NOW - timedelta(days=365))) == 1
+
+
+def test_failed_call_writes_are_kept_and_bounded(parts, monkeypatch):
+    _, _, meter = parts
+    meter.max_pending_calls = 3
+    kwargs = dict(
+        customer_id="m", tenant_id=None, subject="u", actor=None, method="GET",
+        operation="GET /v1/x", path="/v1/x", status=200, duration_ms=1, correlation_id=None,
+    )  # fmt: skip
+    monkeypatch.setattr(meter.engine, "begin", lambda: (_ for _ in ()).throw(RuntimeError("down")))
+    for _ in range(5):
+        meter.record_call(**kwargs)
+    assert meter.flush_calls() == 0
+    assert len(meter._calls) == 3  # the oldest two were dropped
+    monkeypatch.undo()
+    assert meter.flush_calls() == 3
+
+
+def test_create_app_applies_the_configured_retention(parts):
+    _, _, meter = parts
+    settings = ComponentSettings(auth_mode="none", usage_call_retention_days=7, _env_file=None)
+    create_app(name="notes", version="1", settings=settings, usage=meter)
+    assert meter.retention_days == 7

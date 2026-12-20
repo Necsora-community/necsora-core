@@ -61,6 +61,8 @@ def create_app(
         **fastapi_kwargs,
     )
     app.state.settings = settings
+    if usage is not None and usage.retention_days is None:
+        usage.retention_days = settings.usage_call_retention_days
     app.state.usage = usage
     app.state.component = name
     app.state.token_verifier = (
