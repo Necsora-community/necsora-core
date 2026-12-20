@@ -89,6 +89,27 @@ app.include_router(usage_router("notes"), prefix="/v1")  # GET /v1/usage: the ca
 
 The customer tenant (`tid`) is who uses the component and who the usage is billed to; the application tenant is a customer of that application, chosen by it and opaque to the component. The same `tenantId` under two customers is two unrelated tenants. Every authenticated `/vN/` call is counted per hour, customer, tenant and operation (`GET /v1/tenants/{tenantId}/notes`), never by identifier.
 
+## Calling other components
+
+An agent or application holds one catalog token (`ncat_...`). To call a component it needs a token the catalog signed for that component, valid for an hour. `TokenSource` asks for it once per component, keeps it until a minute before it expires and renews it, so you do not have to:
+
+```python
+from necsora_core import TokenRequestError, TokenSource
+
+tokens = TokenSource("https://catalog.example.com", agent_token)
+
+httpx.get(
+    "https://identity.example.com/v1/tenants/fit-point/users",
+    headers=tokens.headers_for("necsora-identity"),
+)
+```
+
+- `token_for(audience, scope=None)`, `headers_for(...)` and, for async code, `await atoken_for(...)`. Ask for fewer scopes with `scope="necsora-identity:read"`.
+- It is safe to share between threads and tasks: callers that need the same token wait for one request.
+- If a component answers 401 to a token that has not expired, call `tokens.invalidate("necsora-identity")`, ask again and retry once.
+- `TokenRequestError.error` is the OAuth code: `invalid_target` (the person has not turned the component on), `invalid_grant` (the catalog token is revoked or expired), `invalid_scope`, `temporarily_unavailable` (the catalog is unreachable; tokens already held keep working until they expire).
+- The catalog is only involved when a token is obtained, never in a call to a component.
+
 ## Events
 
 ```python

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-20
+
+### Added
+- `necsora_core.client.TokenSource` (also `TokenRequestError`): exchanges the catalog token (`ncat_...`) for the short-lived token of each component, caches it per component and scope, renews it a minute before it expires, and shares one request between concurrent callers (threads and, with `atoken_for`, tasks). See the README, *Calling other components*.
+
 ## [0.4.1] - 2026-12-20
 
 ### Fixed

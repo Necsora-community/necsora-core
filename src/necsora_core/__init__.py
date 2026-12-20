@@ -2,6 +2,7 @@
 
 from necsora_core.app import create_app
 from necsora_core.auth import Principal, TokenVerifier, get_principal, require_scopes
+from necsora_core.client import TokenRequestError, TokenSource
 from necsora_core.errors import (
     BadRequest,
     Conflict,
@@ -15,10 +16,12 @@ from necsora_core.settings import ComponentSettings, ConfigurationError
 from necsora_core.tenancy import TENANT_ID_PATTERN, Tenant, TenantDep, current_tenant
 from necsora_core.usage import UsageMeter, UsageTables, usage_router
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "TENANT_ID_PATTERN",
+    "TokenRequestError",
+    "TokenSource",
     "Tenant",
     "TenantDep",
     "UsageMeter",
