@@ -30,13 +30,16 @@ def make_event(
     data: dict[str, Any],
     *,
     subject: str | None = None,
+    customer_id: str | None = None,
     tenant_id: str | None = None,
     correlation_id: str | None = None,
     include_tenant: bool = True,
 ) -> dict[str, Any]:
-    """Build a CloudEvent. Tenant and correlation ids default to the current request context.
+    """Build a CloudEvent. Customer tenant, application tenant and correlation id default to
+    the current request context.
 
-    ``include_tenant=False`` (single-tenant components) never sets ``tenantid``."""
+    ``customerid`` is the customer tenant (the ``tid`` claim) and ``tenantid`` the application
+    tenant. ``include_tenant=False`` (single-tenant components) sets neither."""
     if not EVENT_TYPE.match(event_type):
         raise ValueError(f"Invalid event type '{event_type}'")
     if not event_type.startswith(f"com.necsora.{component}."):
@@ -54,7 +57,10 @@ def make_event(
     }
     if subject is not None:
         event["subject"] = subject
+    customer = customer_id if customer_id is not None else context.customer_id.get()
     tenant = tenant_id if tenant_id is not None else context.tenant_id.get()
+    if include_tenant and customer is not None:
+        event["customerid"] = customer
     if include_tenant and tenant is not None:
         event["tenantid"] = tenant
     if (traceparent := _traceparent()) is not None:

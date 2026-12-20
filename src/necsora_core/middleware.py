@@ -27,6 +27,7 @@ class CorrelationIdMiddleware:
         cid = incoming if _VALID.match(incoming) else new_ulid()
         scope.setdefault("state", {})["correlation_id"] = cid
         context.correlation_id.set(cid)
+        context.customer_id.set(None)
         context.tenant_id.set(None)
 
         async def send_with_header(message: Message) -> None:

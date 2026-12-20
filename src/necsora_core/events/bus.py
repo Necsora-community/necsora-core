@@ -61,6 +61,7 @@ class EventBus:
         data: dict[str, Any],
         *,
         subject: str | None = None,
+        customer_id: str | None = None,
         tenant_id: str | None = None,
     ) -> dict[str, Any]:
         """Store the event in the outbox, inside the caller's transaction.
@@ -72,6 +73,7 @@ class EventBus:
             event_type,
             data,
             subject=subject,
+            customer_id=customer_id,
             tenant_id=tenant_id,
             include_tenant=self.multi_tenant,
         )
@@ -180,12 +182,14 @@ class EventBus:
         """Run one handler for one message. Returns False when the event was a duplicate."""
         event = json.loads(payload)
         cid_token = context.correlation_id.set(event.get("correlationid"))
+        customer_token = context.customer_id.set(event.get("customerid"))
         tid_token = context.tenant_id.set(event.get("tenantid"))
         try:
             return await run_in_threadpool(self._process, handler, event)
         finally:
             context.correlation_id.reset(cid_token)
             context.tenant_id.reset(tid_token)
+            context.customer_id.reset(customer_token)
 
     # --- lifecycle ----------------------------------------------------------
 

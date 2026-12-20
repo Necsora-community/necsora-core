@@ -31,7 +31,7 @@ def oidc_settings(**overrides) -> ComponentSettings:
     return ComponentSettings(**values)
 
 
-CanRead = Annotated[Principal, Depends(require_scopes("demo:read", tenant=True))]
+CanRead = Annotated[Principal, Depends(require_scopes("demo:read", customer=True))]
 
 
 def build(settings: ComponentSettings | None = None, checks=None):
@@ -45,7 +45,7 @@ def build(settings: ComponentSettings | None = None, checks=None):
             raise NotFound(f"Thing {thing_id} does not exist")
         if thing_id == "boom":
             raise RuntimeError("secret internal detail")
-        return {"id": thing_id, "tenant": principal.tenant_id, "actor": principal.actor}
+        return {"id": thing_id, "tenant": principal.customer_id, "actor": principal.actor}
 
     @app.get("/v1/count")
     async def count(limit: int):
@@ -125,7 +125,7 @@ def test_missing_token_is_401_problem(client):
 
 
 def test_valid_token_with_scope(client, issuer):
-    headers = issuer.headers(scopes=["demo:read"], tenant="t-42", actor="agent-7")
+    headers = issuer.headers(scopes=["demo:read"], customer="t-42", actor="agent-7")
     response = client.get("/v1/things/a", headers=headers)
     assert response.status_code == 200
     assert response.json() == {"id": "a", "tenant": "t-42", "actor": "agent-7"}
@@ -138,7 +138,9 @@ def test_missing_scope_is_403_with_required_scopes(client, issuer):
 
 
 def test_missing_tenant_is_403(client, issuer):
-    response = client.get("/v1/things/a", headers=issuer.headers(scopes=["demo:read"], tenant=None))
+    response = client.get(
+        "/v1/things/a", headers=issuer.headers(scopes=["demo:read"], customer=None)
+    )
     assert response.status_code == 403
 
 

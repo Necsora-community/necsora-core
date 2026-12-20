@@ -41,6 +41,8 @@ class JsonFormatter(logging.Formatter):
         entry.update(_trace_ids())
         if (cid := context.correlation_id.get()) is not None:
             entry["correlationId"] = cid
+        if (customer := context.customer_id.get()) is not None:
+            entry["customerId"] = customer
         if (tid := context.tenant_id.get()) is not None:
             entry["tenantId"] = tid
         # Fields passed with logger.info("...", extra={...})

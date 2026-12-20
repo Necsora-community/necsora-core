@@ -12,10 +12,19 @@ from necsora_core.errors import (
 )
 from necsora_core.ids import new_ulid
 from necsora_core.settings import ComponentSettings, ConfigurationError
+from necsora_core.tenancy import TENANT_ID_PATTERN, Tenant, TenantDep, current_tenant
+from necsora_core.usage import UsageMeter, UsageTables, usage_router
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
+    "TENANT_ID_PATTERN",
+    "Tenant",
+    "TenantDep",
+    "UsageMeter",
+    "UsageTables",
+    "current_tenant",
+    "usage_router",
     "BadRequest",
     "ComponentSettings",
     "ConfigurationError",

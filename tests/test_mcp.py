@@ -20,8 +20,8 @@ import httpx2  # noqa: E402  (installed with mcp)
 from mcp import Client  # noqa: E402
 from mcp.client.streamable_http import streamable_http_client  # noqa: E402
 
-CanRead = Annotated[Principal, Depends(require_scopes("notes:read", tenant=True))]
-CanWrite = Annotated[Principal, Depends(require_scopes("notes:write", tenant=True))]
+CanRead = Annotated[Principal, Depends(require_scopes("notes:read", customer=True))]
+CanWrite = Annotated[Principal, Depends(require_scopes("notes:write", customer=True))]
 
 
 class NoteIn(BaseModel):
@@ -39,14 +39,14 @@ def build_app(issuer: LocalIssuer):
     @app.post("/v1/notes", status_code=201, operation_id="createNote", summary="Create a note")
     async def create_note(body: NoteIn, principal: CanWrite):
         note_id = str(len(notes) + 1)
-        notes[(principal.tenant_id, note_id)] = body.text
+        notes[(principal.customer_id, note_id)] = body.text
         return {"id": note_id, "text": body.text}
 
     @app.get("/v1/notes/{note_id}", operation_id="getNote", summary="Get a note")
     async def get_note(note_id: str, principal: CanRead, verbose: bool = False):
-        if (principal.tenant_id, note_id) not in notes:
+        if (principal.customer_id, note_id) not in notes:
             raise NotFound(f"Note {note_id} does not exist")
-        return {"id": note_id, "text": notes[(principal.tenant_id, note_id)], "verbose": verbose}
+        return {"id": note_id, "text": notes[(principal.customer_id, note_id)], "verbose": verbose}
 
     @app.post(
         "/v1/notes/searches",
@@ -55,13 +55,13 @@ def build_app(issuer: LocalIssuer):
         openapi_extra={"x-necsora-read-only": True},
     )
     async def search_notes(body: NoteIn, principal: CanRead):
-        return {"items": [t for (tid, _), t in notes.items() if tid == principal.tenant_id]}
+        return {"items": [t for (tid, _), t in notes.items() if tid == principal.customer_id]}
 
     @app.delete(
         "/v1/notes/{note_id}", status_code=204, operation_id="deleteNote", summary="Delete a note"
     )
     async def delete_note(note_id: str, principal: CanWrite):
-        notes.pop((principal.tenant_id, note_id), None)
+        notes.pop((principal.customer_id, note_id), None)
         return Response(status_code=204)
 
     return app
@@ -127,7 +127,7 @@ def test_tools_are_listed_with_hints(server):
 
 def test_tool_calls_go_through_the_real_api(server):
     url, issuer, _ = server
-    headers = issuer.headers("agent-1", scopes=["notes:read", "notes:write"], tenant="t1")
+    headers = issuer.headers("agent-1", scopes=["notes:read", "notes:write"], customer="t1")
 
     async def scenario(client):
         created = await client.call_tool("createNote", {"body": {"text": "hello"}})
@@ -147,8 +147,8 @@ def test_tool_calls_go_through_the_real_api(server):
 
 def test_scopes_and_tenants_apply_to_agents(server):
     url, issuer, _ = server
-    writer = issuer.headers("agent-1", scopes=["notes:read", "notes:write"], tenant="t-a")
-    reader_other_tenant = issuer.headers("agent-2", scopes=["notes:read"], tenant="t-b")
+    writer = issuer.headers("agent-1", scopes=["notes:read", "notes:write"], customer="t-a")
+    reader_other_tenant = issuer.headers("agent-2", scopes=["notes:read"], customer="t-b")
 
     async def create(client):
         return (

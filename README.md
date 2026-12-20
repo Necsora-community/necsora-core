@@ -12,10 +12,11 @@
 
 Shared runtime for [Necsora](https://necsora.com) components. One call gives a FastAPI app that follows the [Necsora conventions](https://github.com/necsora-community/necsora-conventions):
 
-- **Structured JSON logs** with `correlationId`, `tenantId`, `traceId`
+- **Structured JSON logs** with `correlationId`, `customerId`, `tenantId`, `traceId`
 - **`X-Correlation-Id`** read, generated when missing, and returned in every response
 - **Problem Details (RFC 9457)** for every error, including validation errors, 404s and unexpected failures (internal details are never leaked)
-- **OIDC authentication**: JWT validation against the issuer's JWKS, scopes, tenant (`tid`), agents acting on behalf of users (`act`)
+- **OIDC authentication**: JWT validation against the issuer's JWKS, scopes, customer tenant (`tid`), agents acting on behalf of users (`act`)
+- **Multi-tenancy**: the application tenant in the path (`/v1/tenants/{tenantId}/...`) next to the customer tenant of the token, and **hourly usage metering** per customer and tenant
 - **`/health`, `/ready`, `/version`** with pluggable readiness checks
 - **OpenTelemetry tracing**, enabled when the `otel` extra is installed and `OTEL_EXPORTER_OTLP_ENDPOINT` is set
 - **Events**: CloudEvents envelope, transactional outbox, relay to NATS JetStream (or in-memory), idempotent consumers
@@ -27,9 +28,9 @@ Components are normally generated from [`component-template`](https://github.com
 ## Install
 
 ```bash
-pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.3.0"
+pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.4.0"
 # extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
-pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.3.0"
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.4.0"
 ```
 
 ## Usage
@@ -43,7 +44,7 @@ from necsora_core import ComponentSettings, NotFound, Principal, create_app, req
 settings = ComponentSettings()  # reads standard env variables
 app = create_app(name="notes", version="0.1.0", settings=settings)
 
-CanRead = Annotated[Principal, Depends(require_scopes("notes:read", tenant=True))]
+CanRead = Annotated[Principal, Depends(require_scopes("notes:read", customer=True))]
 
 
 @app.get("/v1/notes/{note_id}")
@@ -63,6 +64,28 @@ The response is:
   "correlationId": "01JF3Q7Z8K2M4N6P8R0T2V4X6Z"
 }
 ```
+
+## Multi-tenancy and usage
+
+```python
+from fastapi import APIRouter
+from necsora_core import TenantDep, UsageMeter, UsageTables, usage_router
+
+meter = UsageMeter(engine, UsageTables(Base.metadata))     # table usage_hourly, in your migrations
+app = create_app(name="notes", version="0.1.0", settings=settings, usage=meter)
+
+router = APIRouter(prefix="/tenants/{tenantId}")           # included with prefix="/v1"
+
+@router.get("/notes")
+def list_notes(principal: CanRead, tenant: TenantDep):
+    # tenant.customer_id comes from the token, tenant.id from the path: key data by both
+    return notes.where(Note.customer_id == tenant.customer_id, Note.tenant_id == tenant.id)
+
+app.include_router(router, prefix="/v1")
+app.include_router(usage_router("notes"), prefix="/v1")    # GET /v1/usage: the caller's own usage
+```
+
+The customer tenant (`tid`) is who uses the component and who the usage is billed to; the application tenant is a customer of that application, chosen by it and opaque to the component. The same `tenantId` under two customers is two unrelated tenants. Every authenticated `/vN/` call is counted per hour, customer, tenant and operation (`GET /v1/tenants/{tenantId}/notes`), never by identifier.
 
 ## Events
 

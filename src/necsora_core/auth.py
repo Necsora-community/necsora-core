@@ -1,4 +1,4 @@
-"""OIDC bearer-token authentication, scopes and tenant resolution."""
+"""OIDC bearer-token authentication, scopes and customer tenant resolution."""
 
 import json
 import threading
@@ -27,7 +27,7 @@ class Principal:
     """Who is calling: a user, or an agent (possibly acting for a user)."""
 
     subject: str
-    tenant_id: str | None = None
+    customer_id: str | None = None  # the `tid` claim: the customer tenant
     scopes: frozenset[str] = frozenset()
     actor: str | None = None
     claims: dict[str, Any] = field(default_factory=dict, compare=False)
@@ -40,7 +40,7 @@ class Principal:
         return self.actor is not None
 
 
-ANONYMOUS = Principal(subject="anonymous", tenant_id="default", scopes=frozenset({ALL_SCOPES}))
+ANONYMOUS = Principal(subject="anonymous", customer_id="default", scopes=frozenset({ALL_SCOPES}))
 
 
 class _JwksResolver:
@@ -112,7 +112,7 @@ class TokenVerifier:
         actor = claims.get("act", {})
         return Principal(
             subject=claims["sub"],
-            tenant_id=claims.get("tid"),
+            customer_id=claims.get("tid"),
             scopes=frozenset(scopes),
             actor=actor.get("sub") if isinstance(actor, dict) else None,
             claims=claims,
@@ -135,13 +135,14 @@ async def get_principal(
             raise Unauthorized("Missing bearer token")
         # JWKS fetches are blocking network calls: keep them off the event loop.
         principal = await run_in_threadpool(verifier.verify, credentials.credentials)
-    context.tenant_id.set(principal.tenant_id)
+    context.customer_id.set(principal.customer_id)
     request.state.principal = principal
     return principal
 
 
-def require_scopes(*scopes: str, tenant: bool = False) -> Callable[..., Awaitable[Principal]]:
-    """Dependency factory: the caller must hold all ``scopes`` (and a tenant, if requested).
+def require_scopes(*scopes: str, customer: bool = False) -> Callable[..., Awaitable[Principal]]:
+    """Dependency factory: the caller must hold all ``scopes`` (and a customer tenant, if
+    requested).
 
     Usage::
 
@@ -155,8 +156,8 @@ def require_scopes(*scopes: str, tenant: bool = False) -> Callable[..., Awaitabl
         if not principal.has_scopes(scopes):
             missing = sorted(set(scopes) - principal.scopes)
             raise Forbidden("Missing required scopes", requiredScopes=missing)
-        if tenant and not principal.tenant_id:
-            raise Forbidden("The token does not carry a tenant (tid claim)")
+        if customer and not principal.customer_id:
+            raise Forbidden("The token does not carry a customer tenant (tid claim)")
         return principal
 
     return dependency

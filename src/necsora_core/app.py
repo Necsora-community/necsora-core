@@ -13,6 +13,7 @@ from necsora_core.logging import configure_logging
 from necsora_core.middleware import CorrelationIdMiddleware
 from necsora_core.settings import ComponentSettings
 from necsora_core.telemetry import setup_telemetry
+from necsora_core.usage import UsageMeter, UsageMiddleware
 
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 
@@ -27,6 +28,7 @@ def create_app(
     lifespan: Lifespan | None = None,
     mcp: bool = False,
     mcp_instructions: str | None = None,
+    usage: UsageMeter | None = None,
     **fastapi_kwargs: Any,
 ) -> FastAPI:
     """Create a FastAPI app with JSON logging, correlation ids, Problem Details errors,
@@ -42,7 +44,14 @@ def create_app(
                 await stack.enter_async_context(manager.run())
             if lifespan is not None:
                 await stack.enter_async_context(lifespan(app))
-            yield
+            if usage is not None:
+                await usage.start()
+                try:
+                    yield
+                finally:
+                    await usage.stop()
+            else:
+                yield
 
     app = FastAPI(
         title=name,
@@ -52,12 +61,14 @@ def create_app(
         **fastapi_kwargs,
     )
     app.state.settings = settings
+    app.state.usage = usage
     app.state.component = name
     app.state.token_verifier = (
         TokenVerifier.from_settings(settings) if settings.auth_mode == "oidc" else None
     )
 
     install_error_handlers(app)
+    app.add_middleware(UsageMiddleware)
     app.add_middleware(CorrelationIdMiddleware)
     app.include_router(health_router(name, version, settings.git_commit, ready_checks or {}))
     if mcp:

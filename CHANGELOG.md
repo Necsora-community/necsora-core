@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-20
+
+Two levels of tenant, as in `necsora-conventions` 0.5.0: the **customer tenant** (the `tid` claim, which the caller cannot choose) and the **application tenant** (`{tenantId}` in the path, chosen by the calling application).
+
+### Added
+- `necsora_core.tenancy`: `TenantDep` / `current_tenant` for routes under `/tenants/{tenantId}`. It checks the token carries a customer tenant, validates the identifier (`TENANT_ID_PATTERN`) and returns a `Tenant` whose `key` is the (customer, tenant) pair to key data by. The path parameter shows up in OpenAPI and, with MCP, as an argument of every tool
+- `necsora_core.usage`: hourly metering. `UsageTables` (table `usage_hourly`: customer, tenant, hour, operation, requests, errors, duration), `UsageMeter` (counters in memory, written every few seconds; several instances add up), `create_app(usage=meter)` and `usage_router(component)` for `GET /v1/usage`, the caller's own usage (an account-level operation). Only authenticated calls to `/vN/` operations are counted, never health checks
+- Events carry `customerid` (the customer tenant) next to `tenantid` (the application tenant); consumers see both in `context.customer_id` and `context.tenant_id`. Logs include `customerId` and `tenantId`
+
+### Changed
+- **Breaking:** `Principal.tenant_id` is now `Principal.customer_id` (the `tid` claim), `require_scopes(..., tenant=True)` is `require_scopes(..., customer=True)`, and `LocalIssuer.token/headers(tenant=...)` is `customer=...`
+- **Breaking:** `context.tenant_id` now holds the application tenant (path); the `tid` claim is `context.customer_id`. `make_event` and `EventBus.publish` take `customer_id` and `tenant_id`
+
+### Upgrade
+- Rename `principal.tenant_id`, `tenant=` and `context.tenant_id` as above. Single-tenant components only need the renames; for events they still carry no tenant extensions
+- A new `usage_hourly` table needs a migration in each component that meters usage (`UsageTables(Base.metadata)`)
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

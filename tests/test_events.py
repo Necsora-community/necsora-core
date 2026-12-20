@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import Column, MetaData, String, Table, create_engine, func, select
 from sqlalchemy.orm import Session
 
-from necsora_core.context import correlation_id, tenant_id
+from necsora_core.context import correlation_id, customer_id, tenant_id
 from necsora_core.events import EventBus, EventTables, InMemoryBroker, make_event
 from necsora_core.events.brokers import NatsBroker, broker_from_url, wait_for
 
@@ -38,27 +38,43 @@ def outbox_rows(engine, tables):
 
 
 def test_envelope_uses_request_context():
-    cid, tid = correlation_id.set("corr-9"), tenant_id.set("t-9")
+    cid, cust, tid = (
+        correlation_id.set("corr-9"),
+        customer_id.set("c-1"),
+        tenant_id.set("t-9"),
+    )
     try:
         event = make_event("notes", "com.necsora.notes.note.created", {"a": 1}, subject="n1")
     finally:
         correlation_id.reset(cid)
+        customer_id.reset(cust)
         tenant_id.reset(tid)
     assert event["specversion"] == "1.0"
     assert event["source"] == "/notes"
     assert event["correlationid"] == "corr-9"
+    assert event["customerid"] == "c-1"
     assert event["tenantid"] == "t-9"
     assert event["subject"] == "n1"
     assert event["time"].endswith("Z") and len(event["id"]) == 26
 
 
 def test_single_tenant_events_have_no_tenant():
-    token = tenant_id.set("t-from-token")
+    cust, token = customer_id.set("c-from-token"), tenant_id.set("t-from-path")
     try:
         event = make_event("notes", "com.necsora.notes.note.created", {}, include_tenant=False)
     finally:
+        customer_id.reset(cust)
         tenant_id.reset(token)
-    assert "tenantid" not in event
+    assert "customerid" not in event and "tenantid" not in event
+
+
+def test_account_level_events_carry_only_the_customer():
+    cust = customer_id.set("c-1")
+    try:
+        event = make_event("notes", "com.necsora.notes.note.created", {})
+    finally:
+        customer_id.reset(cust)
+    assert event["customerid"] == "c-1" and "tenantid" not in event
 
 
 @pytest.mark.parametrize(
@@ -191,13 +207,20 @@ def test_handler_sees_event_context(db):
 
     @bus.handler("com.necsora.identity.user.created")
     def on_user(session, event):
-        seen_context.update(cid=correlation_id.get(), tid=tenant_id.get())
+        seen_context.update(
+            cid=correlation_id.get(), customer=customer_id.get(), tid=tenant_id.get()
+        )
 
     event = make_event(
-        "identity", "com.necsora.identity.user.created", {}, tenant_id="t1", correlation_id="c1"
+        "identity",
+        "com.necsora.identity.user.created",
+        {},
+        customer_id="cust-1",
+        tenant_id="t1",
+        correlation_id="c1",
     )
     asyncio.run(bus.dispatch(on_user, json.dumps(event).encode()))
-    assert seen_context == {"cid": "c1", "tid": "t1"}
+    assert seen_context == {"cid": "c1", "customer": "cust-1", "tid": "t1"}
 
 
 def test_end_to_end_in_memory(db):

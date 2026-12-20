@@ -42,7 +42,7 @@ class LocalIssuer:
         self,
         subject: str = "user-1",
         *,
-        tenant: str | None = "tenant-1",
+        customer: str | None = "customer-1",
         scopes: Iterable[str] = (),
         actor: str | None = None,
         expires_in: int = 300,
@@ -58,8 +58,8 @@ class LocalIssuer:
             "scope": " ".join(scopes),
             **claims,
         }
-        if tenant is not None:
-            payload["tid"] = tenant
+        if customer is not None:
+            payload["tid"] = customer
         if actor is not None:
             payload["act"] = {"sub": actor}
         return jwt.encode(payload, self._key, algorithm="RS256")
