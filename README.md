@@ -71,18 +71,20 @@ The response is:
 from fastapi import APIRouter
 from necsora_core import TenantDep, UsageMeter, UsageTables, usage_router
 
-meter = UsageMeter(engine, UsageTables(Base.metadata))     # table usage_hourly, in your migrations
+meter = UsageMeter(engine, UsageTables(Base.metadata))  # table usage_hourly, in your migrations
 app = create_app(name="notes", version="0.1.0", settings=settings, usage=meter)
 
-router = APIRouter(prefix="/tenants/{tenantId}")           # included with prefix="/v1"
+router = APIRouter(prefix="/tenants/{tenantId}")  # included with prefix="/v1"
+
 
 @router.get("/notes")
 def list_notes(principal: CanRead, tenant: TenantDep):
     # tenant.customer_id comes from the token, tenant.id from the path: key data by both
     return notes.where(Note.customer_id == tenant.customer_id, Note.tenant_id == tenant.id)
 
+
 app.include_router(router, prefix="/v1")
-app.include_router(usage_router("notes"), prefix="/v1")    # GET /v1/usage: the caller's own usage
+app.include_router(usage_router("notes"), prefix="/v1")  # GET /v1/usage: the caller's own usage
 ```
 
 The customer tenant (`tid`) is who uses the component and who the usage is billed to; the application tenant is a customer of that application, chosen by it and opaque to the component. The same `tenantId` under two customers is two unrelated tenants. Every authenticated `/vN/` call is counted per hour, customer, tenant and operation (`GET /v1/tenants/{tenantId}/notes`), never by identifier.
