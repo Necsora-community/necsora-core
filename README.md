@@ -19,6 +19,7 @@ Shared runtime for [Necsora](https://necsora.com) components. One call gives a F
 - **Multi-tenancy**: the application tenant in the path (`/v1/tenants/{tenantId}/...`) next to the customer tenant of the token, and **hourly usage metering** per customer and tenant
 - **`/health`, `/ready`, `/version`** with pluggable readiness checks
 - **OpenTelemetry tracing**, enabled when the `otel` extra is installed and `OTEL_EXPORTER_OTLP_ENDPOINT` is set
+- **Modules**: install and uninstall per application tenant, with dependencies and a register of installed versions
 - **Events**: CloudEvents envelope, transactional outbox, relay to NATS JetStream (or in-memory), idempotent consumers
 - **MCP server** generated from the API: every `/v1` operation becomes a tool for agents, with the same auth, scopes and errors
 - **Test helpers**: a local issuer that signs tokens, so tests need no external identity provider
@@ -28,9 +29,9 @@ Components are normally generated from [`component-template`](https://github.com
 ## Install
 
 ```bash
-pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.4.0"
+pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.7.0"
 # extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
-pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.4.0"
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.7.0"
 ```
 
 ## Usage
@@ -71,7 +72,8 @@ The response is:
 from fastapi import APIRouter
 from necsora_core import TenantDep, UsageMeter, UsageTables, usage_router
 
-meter = UsageMeter(engine, UsageTables(Base.metadata))  # tables usage_hourly and usage_calls, in your migrations
+# tables usage_hourly and usage_calls, in your migrations
+meter = UsageMeter(engine, UsageTables(Base.metadata))
 app = create_app(name="notes", version="0.1.0", settings=settings, usage=meter)
 
 router = APIRouter(prefix="/tenants/{tenantId}")  # included with prefix="/v1"
@@ -84,12 +86,58 @@ def list_notes(principal: CanRead, tenant: TenantDep):
 
 
 app.include_router(router, prefix="/v1")
-app.include_router(usage_router("notes"), prefix="/v1")  # GET /v1/usage and GET /v1/calls: the caller's own
+# GET /v1/usage and GET /v1/calls: the caller's own
+app.include_router(usage_router("notes"), prefix="/v1")
 ```
 
 The customer tenant (`tid`) is who uses the component and who the usage is billed to; the application tenant is a customer of that application, chosen by it and opaque to the component. The same `tenantId` under two customers is two unrelated tenants. Every authenticated `/vN/` call is counted per hour, customer, tenant and operation (`GET /v1/tenants/{tenantId}/notes`), never by identifier.
 
 **Call log.** Every call to a `/vN/` operation is also kept as one row of `usage_calls`: when, customer, application tenant, the user (`sub`) and, for an agent, its token (`act.sub`), the operation and the real path, the status, the duration and the correlation id. Never the body, the query string or the token. Calls without a valid token are kept too, with an empty customer: they belong to nobody and no endpoint shows them. `GET /v1/calls` (operationId `listCalls`, scope `<component>:read`) lists the caller's customer's calls, newest first, with filters `tenantId`, `operation`, `status`, `errorsOnly`, `from`, `to` and paging by `limit` and `cursor` (`nextCursor` of the previous page). Rows older than `USAGE_CALL_RETENTION_DAYS` (90 by default) are deleted every hour; the hourly counters are kept. If the database is down the rows stay in memory (at most 50 000, the oldest are dropped).
+
+## Installing modules
+
+A module is installed per application tenant. It declares the modules it needs, and the application cannot install it until they are there.
+
+```python
+# In the module
+installation = ModuleInstallation(
+    engine,
+    ModuleTables(Base.metadata),  # table module_installations, in your migrations
+    name="members",
+    version="0.2.0",
+    requires={"identity": "^0.1"},  # the same as requires.components in component.yaml
+    on_install=seed_tenant,  # fn(session, tenant, previous_version)
+    on_uninstall=stop_jobs,  # fn(session, tenant): must not delete data
+    on_purge=delete_tenant_data,  # fn(session, tenant)
+)
+app.include_router(installation_router(installation), prefix="/v1")
+
+
+@app.get("/v1/tenants/{tenantId}/members", dependencies=[Depends(installation.require)])
+def list_members(): ...
+
+
+# In the application
+modules = HttpModules(url_for=urls.get, headers_for=lambda name, customer: tokens.headers_for(name))
+registry = ModuleRegistry(engine, RegistryTables(Base.metadata), modules)  # table installed_modules
+app.include_router(registry_router(registry, "gym-manager"), prefix="/v1")
+```
+
+| Operation | Served by | Scope | Does |
+|---|---|---|---|
+| `GET /v1/tenants/{tenantId}/modules` | application | `<app>:read` | Installed modules and their versions |
+| `PUT /v1/tenants/{tenantId}/modules/{name}` | application | `<app>:write` | Installs or upgrades: checks dependencies, calls the module |
+| `DELETE /v1/tenants/{tenantId}/modules/{name}` | application | `<app>:write` | Uninstalls, unless another module needs it |
+| `GET /v1/tenants/{tenantId}/installation` | module | `<module>:read` | Version, requirements, installed or not |
+| `PUT /v1/tenants/{tenantId}/installation` | module | `<module>:write` | Called on install and upgrade |
+| `DELETE /v1/tenants/{tenantId}/installation` | module | `<module>:write` | Called on uninstall |
+
+- Add `dependencies=[Depends(installation.require)]` to the module's routes: without it they keep answering after an uninstall.
+- A module whose tenants already work without installing passes `open_until_uninstalled=True`: only an uninstalled tenant is refused.
+- A module without a `:write` scope passes `write_scope=` to `installation_router`.
+- Uninstalling keeps the data, and installing again finds it. `?purge=true` deletes it; a module without `on_purge` refuses.
+- The register holds the version that was installed in the tenant. After deploying a new version of a module, `PUT` it again to upgrade.
+- The token `headers_for` returns must belong to the customer it is asked for. The one-line lambda above is right only for an application with a single customer.
 
 ## Calling other components
 

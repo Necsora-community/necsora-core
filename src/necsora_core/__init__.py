@@ -12,13 +12,29 @@ from necsora_core.errors import (
     Unauthorized,
 )
 from necsora_core.ids import new_ulid
+from necsora_core.modules import (
+    HttpModules,
+    ModuleInstallation,
+    ModuleRegistry,
+    ModuleTables,
+    RegistryTables,
+    installation_router,
+    registry_router,
+)
 from necsora_core.settings import ComponentSettings, ConfigurationError
 from necsora_core.tenancy import TENANT_ID_PATTERN, Tenant, TenantDep, current_tenant
 from necsora_core.usage import UsageMeter, UsageTables, usage_router
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
+    "HttpModules",
+    "ModuleInstallation",
+    "ModuleRegistry",
+    "ModuleTables",
+    "RegistryTables",
+    "installation_router",
+    "registry_router",
     "TENANT_ID_PATTERN",
     "TokenRequestError",
     "TokenSource",

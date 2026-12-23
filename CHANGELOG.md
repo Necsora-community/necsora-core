@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-23
+
+### Added
+- `necsora_core.modules`: install and uninstall modules in an application tenant. A module declares what it needs and serves `GET`/`PUT`/`DELETE /v1/tenants/{tenantId}/installation` (`ModuleInstallation`, `installation_router`); the application keeps the register and serves `GET /v1/tenants/{tenantId}/modules` with name and version of what is installed, plus `PUT` and `DELETE` on `/modules/{name}` (`ModuleRegistry`, `registry_router`, `HttpModules`). Uninstalling keeps the data; `purge=true` deletes it. `open_until_uninstalled=True` is for modules whose tenants already work without installing, `write_scope=` for modules without a `:write` scope
+
+### Upgrade
+Nothing changes unless you use it. A module adds the `module_installations` table (`ModuleTables`) to its migrations, an application the `installed_modules` table (`RegistryTables`).
+
 ## [0.6.0] - 2026-12-20
 
 ### Added

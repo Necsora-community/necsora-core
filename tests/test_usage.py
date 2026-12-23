@@ -23,7 +23,8 @@ from necsora_core.testing import LocalIssuer
 from necsora_core.usage import hour_of
 
 CanRead = Annotated[Principal, Depends(require_scopes("notes:read", customer=True))]
-NOW = datetime(2026, 12, 20, 10, 30, tzinfo=UTC)
+# The usage endpoints show the last 24 hours by default, so the fake clock starts from today.
+NOW = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
 
 
 class Clock:
