@@ -8,6 +8,33 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - `AGENTS.md` and `CLAUDE.md`: instructions for agents, following the Necsora development standards
+- `necsora_core.tables.primary_key`: the primary key `id_<table>`, filled by the sequence `seq_<table>`
+
+### Changed
+- **Breaking:** every table of the library has the primary key `id_<table>` from a sequence. The former composite keys are now unique constraints. `outbox.id` is renamed to `event_id` and `usage_calls.id` to `call_id`. The API responses do not change
+
+### Upgrade
+Existing databases need a migration before running this version. Back up first, and stop the component while it runs. On PostgreSQL, in the component's schema, for the tables you have:
+
+```sql
+ALTER TABLE outbox RENAME COLUMN id TO event_id;
+ALTER TABLE usage_calls RENAME COLUMN id TO call_id;
+ALTER INDEX ix_usage_calls_customer_id_id RENAME TO ix_usage_calls_customer_id_call_id;
+```
+
+then, for each of `outbox`, `processed_events`, `usage_hourly`, `usage_calls`, `module_installations` and `installed_modules` (here `usage_hourly`):
+
+```sql
+CREATE SEQUENCE seq_usage_hourly;
+ALTER TABLE usage_hourly DROP CONSTRAINT usage_hourly_pkey;
+ALTER TABLE usage_hourly ADD COLUMN id_usage_hourly BIGINT NOT NULL DEFAULT nextval('seq_usage_hourly');
+ALTER TABLE usage_hourly ALTER COLUMN id_usage_hourly DROP DEFAULT;
+ALTER SEQUENCE seq_usage_hourly OWNED BY usage_hourly.id_usage_hourly;
+ALTER TABLE usage_hourly ADD PRIMARY KEY (id_usage_hourly);
+ALTER TABLE usage_hourly ADD CONSTRAINT uq_usage_hourly UNIQUE (customer_id, tenant_id, hour, operation);
+```
+
+The unique columns are: `outbox` (`event_id`), `processed_events` (`event_id, consumer`), `usage_calls` (`call_id`), `module_installations` (`customer_id, tenant_id`), `installed_modules` (`customer_id, tenant_id, name`). In a new migration that creates these tables, create the sequence too (`op.execute(CreateSequence(Sequence("seq_outbox")))`).
 
 ## [0.7.0] - 2026-12-23
 

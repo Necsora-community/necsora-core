@@ -42,6 +42,10 @@ Changes to authentication, permissions, tenant isolation, destructive migrations
 - Disable security controls to make something work.
 - Use production credentials or copy production data.
 
+## Database tables
+
+- The primary key of every table is `id_<table name>`, filled by a database sequence: use `necsora_core.tables.primary_key`. Natural or composite keys become unique constraints.
+
 ## About this project
 
 Shared runtime library of the Necsora components: logging, errors, auth, tenancy, health and telemetry. See `README.md`.

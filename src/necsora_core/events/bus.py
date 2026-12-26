@@ -79,7 +79,7 @@ class EventBus:
         )
         session.execute(
             self.tables.outbox.insert().values(
-                id=event["id"],
+                event_id=event["id"],
                 type=event_type,
                 payload=json.dumps(event, separators=(",", ":"), ensure_ascii=False),
                 created_at=datetime.now(UTC),
@@ -93,13 +93,13 @@ class EventBus:
     def _pending(self) -> list[tuple[str, str]]:
         outbox = self.tables.outbox
         query = (
-            select(outbox.c.id, outbox.c.payload)
+            select(outbox.c.event_id, outbox.c.payload)
             .where(outbox.c.published_at.is_(None))
-            .order_by(outbox.c.id)
+            .order_by(outbox.c.event_id)
             .limit(self.relay_batch)
         )
         with self.engine.connect() as connection:
-            return [(row.id, row.payload) for row in connection.execute(query)]
+            return [(row.event_id, row.payload) for row in connection.execute(query)]
 
     def _mark(self, published: list[str], failed: dict[str, str]) -> None:
         outbox = self.tables.outbox
@@ -107,13 +107,13 @@ class EventBus:
             if published:
                 connection.execute(
                     update(outbox)
-                    .where(outbox.c.id.in_(published))
+                    .where(outbox.c.event_id.in_(published))
                     .values(published_at=datetime.now(UTC), attempts=outbox.c.attempts + 1)
                 )
             for event_id, error in failed.items():
                 connection.execute(
                     update(outbox)
-                    .where(outbox.c.id == event_id)
+                    .where(outbox.c.event_id == event_id)
                     .values(attempts=outbox.c.attempts + 1, last_error=error[:1000])
                 )
 
