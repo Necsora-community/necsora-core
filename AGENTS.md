@@ -1,0 +1,51 @@
+# Instructions for agents
+
+These rules are binding. The full text is in the [Necsora development standards](https://github.com/Necsora-community/necsora-conventions/blob/main/docs/06-development-standards.md); the behaviour of components is in the [technical conventions](https://github.com/Necsora-community/necsora-conventions/blob/main/docs/03-technical-conventions.md).
+
+## Commands
+
+| What | Command |
+|---|---|
+| Install | `pip install -e ".[dev,otel,nats,mcp]"` |
+| Tests | `pytest` |
+| Lint and format check | `ruff check . && ruff format --check .` |
+| Format | `ruff check --fix . && ruff format .` |
+
+## Before saying "done"
+
+1. Tests, lint and format check pass. If one fails or cannot be run, say so.
+2. New behaviour has tests; multi-tenant code has a tenant isolation test.
+3. Documentation and changelog are updated if users are affected.
+
+## Always
+
+- Write code, comments, commits and documentation in English.
+- Follow the style of the surrounding code and choose the simplest solution.
+- Use Conventional Commits, one coherent change per commit.
+
+## Work autonomously
+
+Carry the task through to the end. You do not need to ask before editing, adding dependencies, running commands, creating branches, committing, pushing or opening pull requests. If a detail is ambiguous, take the most reasonable option and say what you assumed.
+
+Changes to authentication, permissions, tenant isolation, destructive migrations or security configuration go on a branch with a pull request: do not merge them, a person reviews them.
+
+## Ask first
+
+- Deleting data, volumes or environments; rewriting published history.
+- Publishing a release or deploying to production.
+- When the task can only be completed by breaking a rule.
+
+## Never
+
+- Weaken, skip or delete tests to make them pass.
+- Commit secrets or `.env` files, or write secrets and tokens to logs.
+- Disable security controls to make something work.
+- Use production credentials or copy production data.
+
+## About this project
+
+Shared runtime library of the Necsora components: logging, errors, auth, tenancy, health and telemetry. See `README.md`.
+
+- Components and templates depend on its public API: a breaking change needs an `Upgrade` note in `CHANGELOG.md`.
+- A lot of this code is authentication and tenant isolation: put changes to those on a branch with a pull request.
+- Pushing a version tag is a release: ask first.
