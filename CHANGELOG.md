@@ -49,7 +49,7 @@ BEGIN
 END $$;
 ```
 
-In a new migration that creates these tables, create the sequences too (`op.execute(CreateSequence(Sequence("seq_outbox")))`).
+In a new migration that creates these tables, create the sequences too (`op.execute(CreateSequence(Sequence("seq_outbox")))`) and declare the key with `autoincrement=False`, or PostgreSQL also creates a `SERIAL`.
 
 ## [0.7.0] - 2026-12-23
 
