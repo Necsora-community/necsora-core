@@ -31,8 +31,7 @@ def db(tmp_path):
 
 def outbox_rows(engine, tables):
     with engine.connect() as connection:
-        query = select(tables.outbox).where(tables.outbox.c.valid_to.is_(None))
-        return connection.execute(query).mappings().all()
+        return connection.execute(select(tables.outbox)).mappings().all()
 
 
 # --- envelope --------------------------------------------------------------

@@ -141,7 +141,7 @@ app.include_router(registry_router(registry, "gym-manager"), prefix="/v1")
 
 ## Tables
 
-Every table has the primary key `id_<table>` from a sequence and keeps its history: a row is one version, current while `valid_to` is empty, with `created_by` and `updated_by`. Declare your own tables with `primary_key`, `history_columns` and `current_index` from `necsora_core.tables`, write them with `insert_version`, `revise` and `close`, and read them filtering with `current(table)`.
+Every table has the primary key `id_<table>` from a sequence and records `created_by` and `updated_by`. Declare your own tables with `primary_key` and `authorship_columns` from `necsora_core.tables`.
 
 ## Calling other components
 

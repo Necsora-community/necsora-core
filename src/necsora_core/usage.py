@@ -32,7 +32,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import (
     Column,
-    Connection,
     DateTime,
     Engine,
     Index,
@@ -40,11 +39,12 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    UniqueConstraint,
     and_,
     delete,
-    func,
     insert,
     select,
+    update,
 )
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
@@ -52,20 +52,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from necsora_core.auth import Principal, require_scopes
 from necsora_core.ids import new_ulid
-from necsora_core.tables import (
-    current,
-    current_index,
-    history_columns,
-    insert_version,
-    primary_key,
-    revise,
-)
+from necsora_core.tables import authorship_columns, primary_key
 
 logger = logging.getLogger(__name__)
 
 VERSIONED = re.compile(r"^/v\d+/")
 NO_TENANT = ""  # the application tenant of calls that have none (account-level operations)
-WRITE_ATTEMPTS = 5
 WRITER = "system:usage"  # who writes what no caller wrote: counters, anonymous calls
 
 
@@ -84,8 +76,10 @@ class UsageTables:
             Column("requests", Integer, nullable=False, default=0),
             Column("errors", Integer, nullable=False, default=0),  # status >= 400
             Column("duration_ms", Integer, nullable=False, default=0),  # sum, for the average
-            *history_columns(),
-            current_index("usage_hourly", "customer_id", "tenant_id", "hour", "operation"),
+            *authorship_columns(),
+            UniqueConstraint(
+                "customer_id", "tenant_id", "hour", "operation", name="uq_usage_hourly"
+            ),
         )
         self.calls = Table(
             "usage_calls",
@@ -103,8 +97,8 @@ class UsageTables:
             Column("status", Integer, nullable=False),
             Column("duration_ms", Integer, nullable=False),
             Column("correlation_id", String(128), nullable=True),
-            *history_columns(),
-            current_index("usage_calls", "call_id"),
+            *authorship_columns(),
+            UniqueConstraint("call_id", name="uq_usage_calls"),
             Index("ix_usage_calls_customer_id_call_id", "customer_id", "call_id"),
             Index("ix_usage_calls_at", "at"),
         )
@@ -201,13 +195,12 @@ class UsageMeter:
     ) -> None:
         """Keep one call for the log. Past ``max_pending_calls`` unwritten rows (the database
         is down) the oldest are dropped, so memory stays bounded."""
-        at, author = self.clock(), (subject or WRITER)[:200]
+        author = (subject or WRITER)[:200]
         row = {
-            "call_id": new_ulid(),
-            "at": at,
-            "valid_from": at,
             "created_by": author,
             "updated_by": author,
+            "call_id": new_ulid(),
+            "at": self.clock(),
             "customer_id": (customer_id or "")[:64],
             "tenant_id": (tenant_id or NO_TENANT)[:64],
             "subject": (subject or "")[:200],
@@ -266,7 +259,7 @@ class UsageMeter:
         """One customer's calls, newest first. ``before`` is the id of the last row seen."""
         self.flush_calls()
         t = self.calls_table
-        query = select(t).where(t.c.customer_id == customer_id, current(t))
+        query = select(t).where(t.c.customer_id == customer_id)
         if not customer_id:
             return []  # the unknown callers' rows belong to nobody
         if tenant_id is not None:
@@ -333,34 +326,34 @@ class UsageMeter:
             t.c.hour == hour,
             t.c.operation == operation,
         )
-
-        def bump(row):
-            return {
-                "requests": row["requests"] + counter.requests,
-                "errors": row["errors"] + counter.errors,
-                "duration_ms": row["duration_ms"] + counter.duration_ms,
-            }
-
-        values = {
-            "customer_id": customer,
-            "tenant_id": tenant,
-            "hour": hour,
-            "operation": operation,
-            "requests": counter.requests,
-            "errors": counter.errors,
-            "duration_ms": counter.duration_ms,
+        bump = {
+            "updated_by": WRITER,
+            "requests": t.c.requests + counter.requests,
+            "errors": t.c.errors + counter.errors,
+            "duration_ms": t.c.duration_ms + counter.duration_ms,
         }
-        for attempt in range(1, WRITE_ATTEMPTS + 1):
+        with self.engine.begin() as connection:
+            if connection.execute(update(t).where(where).values(**bump)).rowcount:
+                return
             try:
-                with self.engine.begin() as connection:
-                    _lock(connection, "|".join((customer, tenant, hour.isoformat(), operation)))
-                    at = self.clock()
-                    if not revise(connection, t, where, bump, by=WRITER, at=at):
-                        insert_version(connection, t, values, by=WRITER, at=at)
+                connection.execute(
+                    insert(t).values(
+                        created_by=WRITER,
+                        updated_by=WRITER,
+                        customer_id=customer,
+                        tenant_id=tenant,
+                        hour=hour,
+                        operation=operation,
+                        requests=counter.requests,
+                        errors=counter.errors,
+                        duration_ms=counter.duration_ms,
+                    )
+                )
                 return
             except IntegrityError:
-                if attempt == WRITE_ATTEMPTS:  # another instance keeps winning: retry later
-                    raise
+                pass  # another instance created the row first: add to it
+        with self.engine.begin() as connection:
+            connection.execute(update(t).where(where).values(**bump))
 
     def usage(
         self,
@@ -373,7 +366,7 @@ class UsageMeter:
         """The usage of one customer, hour by hour (what is still in memory included)."""
         self.flush()
         t = self.table
-        query = select(t).where(t.c.customer_id == customer_id, current(t))
+        query = select(t).where(t.c.customer_id == customer_id)
         if tenant_id is not None:
             query = query.where(t.c.tenant_id == tenant_id)
         if since is not None:
@@ -415,14 +408,6 @@ class UsageMeter:
                     await run_in_threadpool(self.purge)
                 except Exception:
                     logger.exception("Could not delete the old call log rows")
-
-
-def _lock(connection: Connection, key: str) -> None:
-    """Make the instances that write the same counter take turns until the transaction ends.
-    Without it, on PostgreSQL the one that waited would not see the version the other has just
-    inserted. SQLite already lets one writer in at a time."""
-    if connection.dialect.name == "postgresql":
-        connection.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
 
 
 def _utc(moment: datetime) -> datetime:
