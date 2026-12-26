@@ -51,19 +51,24 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
-    UniqueConstraint,
     and_,
-    delete,
-    insert,
     select,
-    update,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from necsora_core.auth import USER_AGENT, Principal, require_scopes
 from necsora_core.errors import Conflict, NotFound, Problem
-from necsora_core.tables import primary_key
+from necsora_core.tables import (
+    close,
+    current,
+    current_index,
+    current_user,
+    history_columns,
+    insert_version,
+    primary_key,
+    revise,
+)
 from necsora_core.tenancy import Tenant, TenantDep
 from necsora_core.versions import is_valid_range, satisfies
 
@@ -106,7 +111,8 @@ class ModuleTables:
             Column("active", Boolean, nullable=False),  # False: uninstalled, data kept
             Column("installed_at", DateTime(timezone=True), nullable=False),
             Column("updated_at", DateTime(timezone=True), nullable=False),
-            UniqueConstraint("customer_id", "tenant_id", name="uq_module_installations"),
+            *history_columns(),
+            current_index("module_installations", "customer_id", "tenant_id"),
         )
 
 
@@ -157,7 +163,9 @@ class ModuleInstallation:
         return and_(t.c.customer_id == tenant.customer_id, t.c.tenant_id == tenant.id)
 
     def _row(self, session: Session, tenant: Tenant):
-        return session.execute(select(self.table).where(self._where(tenant))).first()
+        return session.execute(
+            select(self.table).where(self._where(tenant), current(self.table))
+        ).first()
 
     def state(self, tenant: Tenant) -> dict[str, Any]:
         with Session(self.engine) as session:
@@ -181,18 +189,19 @@ class ModuleInstallation:
                 if row is None or not row.active or row.version != self.version:
                     values = {"version": self.version, "active": True, "updated_at": _now()}
                     if row is None:
-                        session.execute(
-                            insert(self.table).values(
-                                customer_id=tenant.customer_id,
-                                tenant_id=tenant.id,
-                                installed_at=values["updated_at"],
+                        insert_version(
+                            session,
+                            self.table,
+                            {
+                                "customer_id": tenant.customer_id,
+                                "tenant_id": tenant.id,
+                                "installed_at": values["updated_at"],
                                 **values,
-                            )
+                            },
+                            by=current_user(),
                         )
                     else:
-                        session.execute(
-                            update(self.table).where(self._where(tenant)).values(**values)
-                        )
+                        self._change(session, tenant, values)
                     if self.on_install is not None:
                         self.on_install(session, tenant, (row.version or None) if row else None)
         except IntegrityError as exc:
@@ -210,27 +219,32 @@ class ModuleInstallation:
             if row is None or row.active:
                 values = {"active": False, "updated_at": _now()}
                 if row is None:
-                    session.execute(
-                        insert(self.table).values(
-                            customer_id=tenant.customer_id,
-                            tenant_id=tenant.id,
-                            version="",
-                            installed_at=values["updated_at"],
+                    insert_version(
+                        session,
+                        self.table,
+                        {
+                            "customer_id": tenant.customer_id,
+                            "tenant_id": tenant.id,
+                            "version": "",
+                            "installed_at": values["updated_at"],
                             **values,
-                        )
+                        },
+                        by=current_user(),
                     )
                 else:
-                    session.execute(update(self.table).where(self._where(tenant)).values(**values))
+                    self._change(session, tenant, values)
                 if self.on_uninstall is not None:
                     self.on_uninstall(session, tenant)
             if purge:
                 self.on_purge(session, tenant)
                 if self.open_until_uninstalled:  # keep the record, or the tenant would reopen
-                    session.execute(
-                        update(self.table).where(self._where(tenant)).values(version="")
-                    )
+                    self._change(session, tenant, {"version": ""})
                 else:
-                    session.execute(delete(self.table).where(self._where(tenant)))
+                    close(session, self.table, self._where(tenant), by=current_user())
+
+    def _change(self, session: Session, tenant: Tenant, values: dict[str, Any]) -> None:
+        if not revise(session, self.table, self._where(tenant), values, by=current_user()):
+            raise Conflict("The installation changed meanwhile: try again")
 
     def require(self, tenant: TenantDep) -> None:
         """Route dependency: refuse calls for a tenant where the module is not installed (with
@@ -395,7 +409,8 @@ class RegistryTables:
             Column("requires", JSON, nullable=False),  # {name: version range}
             Column("installed_at", DateTime(timezone=True), nullable=False),
             Column("updated_at", DateTime(timezone=True), nullable=False),
-            UniqueConstraint("customer_id", "tenant_id", "name", name="uq_installed_modules"),
+            *history_columns(),
+            current_index("installed_modules", "customer_id", "tenant_id", "name"),
         )
 
 
@@ -415,7 +430,11 @@ class ModuleRegistry:
         return and_(*conditions)
 
     def installed(self, tenant: Tenant) -> list[Any]:
-        query = select(self.table).where(self._where(tenant)).order_by(self.table.c.name)
+        query = (
+            select(self.table)
+            .where(self._where(tenant), current(self.table))
+            .order_by(self.table.c.name)
+        )
         with self.engine.connect() as connection:
             return list(connection.execute(query))
 
@@ -442,20 +461,24 @@ class ModuleRegistry:
             "requires": result["requires"],
             "updated_at": _now(),
         }
-        with self.engine.begin() as connection:
-            changed = connection.execute(
-                update(self.table).where(self._where(tenant, name)).values(**values)
-            ).rowcount
-            if not changed:
-                connection.execute(
-                    insert(self.table).values(
-                        customer_id=tenant.customer_id,
-                        tenant_id=tenant.id,
-                        name=name,
-                        installed_at=values["updated_at"],
-                        **values,
+        try:
+            with self.engine.begin() as connection:
+                where = self._where(tenant, name)
+                if not revise(connection, self.table, where, values, by=current_user()):
+                    insert_version(
+                        connection,
+                        self.table,
+                        {
+                            "customer_id": tenant.customer_id,
+                            "tenant_id": tenant.id,
+                            "name": name,
+                            "installed_at": values["updated_at"],
+                            **values,
+                        },
+                        by=current_user(),
                     )
-                )
+        except IntegrityError as exc:
+            raise Conflict("The register changed meanwhile: try again") from exc
         return {"name": name, "version": values["version"]}
 
     def uninstall(self, tenant: Tenant, name: str, *, purge: bool = False) -> None:
@@ -468,7 +491,7 @@ class ModuleRegistry:
             )
         self.modules.uninstall(name, tenant, purge=purge)
         with self.engine.begin() as connection:
-            connection.execute(delete(self.table).where(self._where(tenant, name)))
+            close(connection, self.table, self._where(tenant, name), by=current_user())
 
 
 def registry_router(

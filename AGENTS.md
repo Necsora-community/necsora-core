@@ -44,7 +44,9 @@ Changes to authentication, permissions, tenant isolation, destructive migrations
 
 ## Database tables
 
-- The primary key of every table is `id_<table name>`, filled by a database sequence: use `necsora_core.tables.primary_key`. Natural or composite keys become unique constraints.
+- The primary key of every table is `id_<table name>`, filled by a database sequence: use `necsora_core.tables.primary_key`. Natural or composite keys are unique among the current versions (`current_index`).
+- Every table keeps its history (`valid_from`, `valid_to`) and records who inserted and who last modified (`created_by`, `updated_by`): use `history_columns`, and write with `insert_version`, `revise` and `close`, never with `update` or `delete`.
+- Column names are in English. A foreign key references the primary key of the other table and has its name, `id_<table name>`.
 
 ## About this project
 

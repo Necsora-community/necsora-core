@@ -10,10 +10,9 @@ from sqlalchemy import (
     String,
     Table,
     Text,
-    UniqueConstraint,
 )
 
-from necsora_core.tables import primary_key
+from necsora_core.tables import current_index, history_columns, primary_key
 
 
 class EventTables:
@@ -29,7 +28,8 @@ class EventTables:
             Column("published_at", DateTime(timezone=True), nullable=True),
             Column("attempts", Integer, nullable=False, default=0),
             Column("last_error", Text, nullable=True),
-            UniqueConstraint("event_id", name="uq_outbox"),
+            *history_columns(),
+            current_index("outbox", "event_id"),
             Index("ix_outbox_unpublished", "published_at", "event_id"),
         )
         self.processed = Table(
@@ -39,5 +39,6 @@ class EventTables:
             Column("event_id", String(64), nullable=False),
             Column("consumer", String(200), nullable=False),
             Column("processed_at", DateTime(timezone=True), nullable=False),
-            UniqueConstraint("event_id", "consumer", name="uq_processed_events"),
+            *history_columns(),
+            current_index("processed_events", "event_id", "consumer"),
         )

@@ -11,30 +11,49 @@ All notable changes to this project are documented here. The format follows
 - `necsora_core.tables.primary_key`: the primary key `id_<table>`, filled by the sequence `seq_<table>`
 
 ### Changed
-- **Breaking:** every table of the library has the primary key `id_<table>` from a sequence. The former composite keys are now unique constraints. `outbox.id` is renamed to `event_id` and `usage_calls.id` to `call_id`. The API responses do not change
+- **Breaking:** every table of the library has the primary key `id_<table>` from a sequence. `outbox.id` is renamed to `event_id` and `usage_calls.id` to `call_id`
+- **Breaking:** every table keeps its history (`valid_from`, `valid_to`) and records `created_by` and `updated_by`. A change closes the current row and inserts a new one, so code that reads these tables must select `valid_to IS NULL`. The former keys are unique among the current rows. Uninstalling and purging a module close its rows instead of deleting them; the call log is still deleted after its retention
+- New in `necsora_core.tables`: `history_columns`, `current_index`, `current`, `insert_version`, `revise`, `close`, `current_user`. The API responses do not change
 
 ### Upgrade
-Existing databases need a migration before running this version. Back up first, and stop the component while it runs. On PostgreSQL, in the component's schema, for the tables you have:
+Existing databases need a migration before running this version. Back up first and stop the component while it runs. On PostgreSQL, in the component's schema (primary keys must have the default name `<table>_pkey`):
 
 ```sql
-ALTER TABLE outbox RENAME COLUMN id TO event_id;
-ALTER TABLE usage_calls RENAME COLUMN id TO call_id;
-ALTER INDEX ix_usage_calls_customer_id_id RENAME TO ix_usage_calls_customer_id_call_id;
+ALTER TABLE IF EXISTS outbox RENAME COLUMN id TO event_id;
+ALTER TABLE IF EXISTS usage_calls RENAME COLUMN id TO call_id;
+ALTER INDEX IF EXISTS ix_usage_calls_customer_id_id RENAME TO ix_usage_calls_customer_id_call_id;
+
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('outbox', 'event_id', 'created_at'),
+    ('processed_events', 'event_id, consumer', 'processed_at'),
+    ('usage_hourly', 'customer_id, tenant_id, hour, operation', 'hour'),
+    ('usage_calls', 'call_id', 'at'),
+    ('module_installations', 'customer_id, tenant_id', 'updated_at'),
+    ('installed_modules', 'customer_id, tenant_id, name', 'updated_at')
+  ) AS v(name, keys, since)
+  LOOP
+    CONTINUE WHEN to_regclass(r.name) IS NULL;
+    EXECUTE format('CREATE SEQUENCE %I', 'seq_' || r.name);
+    EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', r.name, r.name || '_pkey');
+    EXECUTE format('ALTER TABLE %I ADD COLUMN %I BIGINT NOT NULL DEFAULT nextval(%L)', r.name, 'id_' || r.name, 'seq_' || r.name);
+    EXECUTE format('ALTER TABLE %I ALTER COLUMN %I DROP DEFAULT', r.name, 'id_' || r.name);
+    EXECUTE format('ALTER SEQUENCE %I OWNED BY %I.%I', 'seq_' || r.name, r.name, 'id_' || r.name);
+    EXECUTE format('ALTER TABLE %I ADD PRIMARY KEY (%I)', r.name, 'id_' || r.name);
+    EXECUTE format('ALTER TABLE %I ADD COLUMN valid_from TIMESTAMPTZ, ADD COLUMN valid_to TIMESTAMPTZ, '
+      'ADD COLUMN created_by VARCHAR(200) NOT NULL DEFAULT ''system:migration'', '
+      'ADD COLUMN updated_by VARCHAR(200) NOT NULL DEFAULT ''system:migration''', r.name);
+    EXECUTE format('UPDATE %I SET valid_from = %I', r.name, r.since);
+    EXECUTE format('ALTER TABLE %I ALTER COLUMN valid_from SET NOT NULL, '
+      'ALTER COLUMN created_by DROP DEFAULT, ALTER COLUMN updated_by DROP DEFAULT', r.name);
+    EXECUTE format('CREATE UNIQUE INDEX %I ON %I (%s) WHERE valid_to IS NULL', 'uq_' || r.name || '_current', r.name, r.keys);
+  END LOOP;
+END $$;
 ```
 
-then, for each of `outbox`, `processed_events`, `usage_hourly`, `usage_calls`, `module_installations` and `installed_modules` (here `usage_hourly`):
-
-```sql
-CREATE SEQUENCE seq_usage_hourly;
-ALTER TABLE usage_hourly DROP CONSTRAINT usage_hourly_pkey;
-ALTER TABLE usage_hourly ADD COLUMN id_usage_hourly BIGINT NOT NULL DEFAULT nextval('seq_usage_hourly');
-ALTER TABLE usage_hourly ALTER COLUMN id_usage_hourly DROP DEFAULT;
-ALTER SEQUENCE seq_usage_hourly OWNED BY usage_hourly.id_usage_hourly;
-ALTER TABLE usage_hourly ADD PRIMARY KEY (id_usage_hourly);
-ALTER TABLE usage_hourly ADD CONSTRAINT uq_usage_hourly UNIQUE (customer_id, tenant_id, hour, operation);
-```
-
-The unique columns are: `outbox` (`event_id`), `processed_events` (`event_id, consumer`), `usage_calls` (`call_id`), `module_installations` (`customer_id, tenant_id`), `installed_modules` (`customer_id, tenant_id, name`). In a new migration that creates these tables, create the sequence too (`op.execute(CreateSequence(Sequence("seq_outbox")))`).
+In a new migration that creates these tables, create the sequences too (`op.execute(CreateSequence(Sequence("seq_outbox")))`).
 
 ## [0.7.0] - 2026-12-23
 

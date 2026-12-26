@@ -143,6 +143,7 @@ async def get_principal(
         # JWKS fetches are blocking network calls: keep them off the event loop.
         principal = await run_in_threadpool(verifier.verify, credentials.credentials)
     context.customer_id.set(principal.customer_id)
+    context.user_id.set(principal.subject)
     request.state.principal = principal
     return principal
 

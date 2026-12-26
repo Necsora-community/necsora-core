@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Engine, select, update
+from sqlalchemy import Engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -18,8 +18,10 @@ from necsora_core import context
 from necsora_core.events.brokers import Broker, InMemoryBroker, subject_for
 from necsora_core.events.envelope import make_event
 from necsora_core.events.tables import EventTables
+from necsora_core.tables import current, current_user, insert_version, revise
 
 logger = logging.getLogger("necsora.events")
+RELAY = "system:outbox-relay"
 
 EventHandler = Callable[[Session, dict[str, Any]], None]
 
@@ -77,14 +79,19 @@ class EventBus:
             tenant_id=tenant_id,
             include_tenant=self.multi_tenant,
         )
-        session.execute(
-            self.tables.outbox.insert().values(
-                event_id=event["id"],
-                type=event_type,
-                payload=json.dumps(event, separators=(",", ":"), ensure_ascii=False),
-                created_at=datetime.now(UTC),
-                attempts=0,
-            )
+        now = datetime.now(UTC)
+        insert_version(
+            session,
+            self.tables.outbox,
+            {
+                "event_id": event["id"],
+                "type": event_type,
+                "payload": json.dumps(event, separators=(",", ":"), ensure_ascii=False),
+                "created_at": now,
+                "attempts": 0,
+            },
+            by=current_user(f"system:{self.component}"),
+            at=now,
         )
         if self._loop is not None:  # wake the relay now instead of waiting for the next round
             self._loop.call_soon_threadsafe(self._wake.set)
@@ -94,7 +101,7 @@ class EventBus:
         outbox = self.tables.outbox
         query = (
             select(outbox.c.event_id, outbox.c.payload)
-            .where(outbox.c.published_at.is_(None))
+            .where(outbox.c.published_at.is_(None), current(outbox))
             .order_by(outbox.c.event_id)
             .limit(self.relay_batch)
         )
@@ -105,16 +112,25 @@ class EventBus:
         outbox = self.tables.outbox
         with self.engine.begin() as connection:
             if published:
-                connection.execute(
-                    update(outbox)
-                    .where(outbox.c.event_id.in_(published))
-                    .values(published_at=datetime.now(UTC), attempts=outbox.c.attempts + 1)
+                now = datetime.now(UTC)
+                revise(
+                    connection,
+                    outbox,
+                    outbox.c.event_id.in_(published),
+                    lambda row: {"published_at": now, "attempts": row["attempts"] + 1},
+                    by=RELAY,
+                    at=now,
                 )
             for event_id, error in failed.items():
-                connection.execute(
-                    update(outbox)
-                    .where(outbox.c.event_id == event_id)
-                    .values(attempts=outbox.c.attempts + 1, last_error=error[:1000])
+                revise(
+                    connection,
+                    outbox,
+                    outbox.c.event_id == event_id,
+                    lambda row, error=error: {
+                        "attempts": row["attempts"] + 1,
+                        "last_error": error[:1000],
+                    },
+                    by=RELAY,
                 )
 
     async def relay_once(self) -> int:
@@ -165,10 +181,13 @@ class EventBus:
         with Session(self.engine) as session:
             try:
                 # First statement of the transaction: a duplicate fails here, before any effect.
-                session.execute(
-                    self.tables.processed.insert().values(
-                        event_id=event["id"], consumer=consumer, processed_at=datetime.now(UTC)
-                    )
+                now = datetime.now(UTC)
+                insert_version(
+                    session,
+                    self.tables.processed,
+                    {"event_id": event["id"], "consumer": consumer, "processed_at": now},
+                    by=current_user(),
+                    at=now,
                 )
             except IntegrityError:
                 session.rollback()
@@ -184,9 +203,11 @@ class EventBus:
         cid_token = context.correlation_id.set(event.get("correlationid"))
         customer_token = context.customer_id.set(event.get("customerid"))
         tid_token = context.tenant_id.set(event.get("tenantid"))
+        user_token = context.user_id.set(f"system:{_durable_name(self.component, handler)}")
         try:
             return await run_in_threadpool(self._process, handler, event)
         finally:
+            context.user_id.reset(user_token)
             context.correlation_id.reset(cid_token)
             context.tenant_id.reset(tid_token)
             context.customer_id.reset(customer_token)
