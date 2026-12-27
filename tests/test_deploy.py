@@ -11,15 +11,24 @@ GYM = Path(__file__).parent / "fixtures" / "gym"
 @pytest.fixture
 def compose(tmp_path):
     out = tmp_path / "out"
-    code = main([str(GYM / "application.yaml"), "--components", str(GYM / "components"),
-                 "-o", str(out)])
+    code = main(
+        [str(GYM / "application.yaml"), "--components", str(GYM / "components"), "-o", str(out)]
+    )
     assert code == 0
     return yaml.safe_load((out / "docker-compose.yaml").read_text()), out
 
 
 def test_one_service_per_component_and_resource(compose):
     doc, _ = compose
-    assert set(doc["services"]) == {"db", "bus", "mail", "identity", "notifications", "gym-manager", "gateway"}
+    assert set(doc["services"]) == {
+        "db",
+        "bus",
+        "mail",
+        "identity",
+        "notifications",
+        "gym-manager",
+        "gateway",
+    }
 
 
 def test_resource_urls_and_config(compose):
@@ -33,7 +42,9 @@ def test_resource_urls_and_config(compose):
 
 def test_secret_comes_from_the_environment_not_the_file(compose):
     doc, out = compose
-    assert doc["services"]["identity"]["environment"]["IDENTITY_SIGNING_KEY"].startswith("${IDENTITY_SIGNING_KEY:?")
+    assert doc["services"]["identity"]["environment"]["IDENTITY_SIGNING_KEY"].startswith(
+        "${IDENTITY_SIGNING_KEY:?"
+    )
     assert "IDENTITY_SIGNING_KEY=" in (out / ".env.example").read_text()
 
 

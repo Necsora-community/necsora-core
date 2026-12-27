@@ -7,7 +7,9 @@ def test_build_section_of_the_component_compose(tmp_path):
         "  db:\n    image: postgres:17-alpine\n"
     )
     assert find_build(tmp_path, "gym") == {
-        "context": str(tmp_path.resolve()), "dockerfile": "backend/Dockerfile"}
+        "context": str(tmp_path.resolve()),
+        "dockerfile": "backend/Dockerfile",
+    }
 
 
 def test_short_build_form_and_single_service_without_matching_name(tmp_path):

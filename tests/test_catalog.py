@@ -36,19 +36,24 @@ class FakeCatalog(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.seen.append(("POST", self.path, self.headers.get("Authorization")))
         names = [c["name"] for c in body["components"]]
-        self._send(200, {
-            "components": [{"name": n, "version": "0.1.0", "requestedBy": []} for n in names],
-            "added": [],
-            "conflicts": self.conflicts,
-        })
+        self._send(
+            200,
+            {
+                "components": [{"name": n, "version": "0.1.0", "requestedBy": []} for n in names],
+                "added": [],
+                "conflicts": self.conflicts,
+            },
+        )
 
     def do_GET(self):
         self.seen.append(("GET", self.path, self.headers.get("Authorization")))
         name = self.path.split("/")[3]
         if name not in ("identity", "notifications"):
             return self._send(404, {"title": "not found"})
-        self._send(200, {"component": name, "version": "0.1.0", "status": "valid",
-                         "manifest": _manifest(name)})
+        self._send(
+            200,
+            {"component": name, "version": "0.1.0", "status": "valid", "manifest": _manifest(name)},
+        )
 
 
 @pytest.fixture
@@ -72,8 +77,9 @@ def test_client_resolves_then_fetches_manifests(catalog):
 
 def test_conflicts_are_an_error(catalog):
     url, fake = catalog
-    fake.conflicts = [{"component": "identity", "reason": "no version satisfies ^9",
-                       "constraints": []}]
+    fake.conflicts = [
+        {"component": "identity", "reason": "no version satisfies ^9", "constraints": []}
+    ]
     with pytest.raises(CatalogError, match="no version satisfies"):
         CatalogClient(url).manifests_for([{"name": "identity", "version": "^9"}])
 
@@ -89,13 +95,24 @@ def test_cli_reads_manifests_from_the_catalog(catalog, tmp_path):
     assert code == 0
     services = yaml.safe_load((tmp_path / "docker-compose.yaml").read_text())["services"]
     assert "notifications" in services and "gym-manager" in services
-    assert not any(path.endswith("/gym-manager/versions/0.1.0/manifest") for _, path, _ in fake.seen)
+    assert not any(
+        path.endswith("/gym-manager/versions/0.1.0/manifest") for _, path, _ in fake.seen
+    )
 
 
 def test_folder_is_used_before_the_catalog(catalog, tmp_path):
     url, fake = catalog
-    code = main([str(GYM / "application.yaml"), "--components", str(GYM / "components"),
-                 "--catalog", url, "-o", str(tmp_path)])
+    code = main(
+        [
+            str(GYM / "application.yaml"),
+            "--components",
+            str(GYM / "components"),
+            "--catalog",
+            url,
+            "-o",
+            str(tmp_path),
+        ]
+    )
     assert code == 0
     assert fake.seen == []
 

@@ -320,7 +320,9 @@ def render_env_example(
             if res["type"] == "postgres":
                 lines.append("# Database password, URL-safe characters only\nPOSTGRES_PASSWORD=\n")
             elif res["type"] == "smtp":
-                lines.append(f"# Mail server, smtp://user:password@host:port\n{env_name(res['name'])}=\n")
+                lines.append(
+                    f"# Mail server, smtp://user:password@host:port\n{env_name(res['name'])}=\n"
+                )
     for entry in application["components"]:
         declared = {v["name"]: v for v in manifests[entry["name"]].get("config", [])}
         for key in entry.get("secretRef", []):

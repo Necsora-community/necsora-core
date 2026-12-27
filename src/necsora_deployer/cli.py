@@ -62,9 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     application = yaml.safe_load(args.application.read_text(encoding="utf-8"))
 
     known = load_catalog(args.components)
-    missing = [
-        e for e in application["components"] if "source" not in e and e["name"] not in known
-    ]
+    missing = [e for e in application["components"] if "source" not in e and e["name"] not in known]
     if missing and args.catalog:
         client = CatalogClient(args.catalog, os.environ.get("NECSORA_CATALOG_TOKEN"))
         try:
