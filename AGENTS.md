@@ -13,7 +13,7 @@ These rules are binding. The full text is in the [Necsora development standards]
 
 ## Before saying "done"
 
-1. Tests, lint and format check pass. There is no CI here, so run them yourself. If one fails or cannot be run, say so.
+1. Tests, lint and format check pass. CI runs them on every push. If one fails or cannot be run, say so.
 2. New behaviour has tests; multi-tenant code has a tenant isolation test.
 3. Documentation and changelog are updated if users are affected.
 
