@@ -9,6 +9,7 @@ from necsora_core.errors import (
     Forbidden,
     NotFound,
     Problem,
+    ServiceUnavailable,
     Unauthorized,
 )
 from necsora_core.ids import new_ulid
@@ -53,6 +54,7 @@ __all__ = [
     "Principal",
     "Problem",
     "TokenVerifier",
+    "ServiceUnavailable",
     "Unauthorized",
     "create_app",
     "get_principal",

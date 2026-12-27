@@ -71,6 +71,11 @@ class Conflict(Problem):
         super().__init__(409, "conflict", "Conflict", detail, **extensions)
 
 
+class ServiceUnavailable(Problem):
+    def __init__(self, detail: str | None = None) -> None:
+        super().__init__(503, "service-unavailable", "Service unavailable", detail)
+
+
 def _correlation_id(request: Request) -> str | None:
     return getattr(request.state, "correlation_id", None) or context.correlation_id.get()
 
