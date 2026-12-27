@@ -29,9 +29,9 @@ Components are normally generated from [`component-template`](https://github.com
 ## Install
 
 ```bash
-pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.7.0"
+pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.8.0"
 # extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
-pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.7.0"
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.8.0"
 ```
 
 ## Usage
