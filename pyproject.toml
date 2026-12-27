@@ -29,6 +29,7 @@ packages = ["src/necsora_deployer"]
 allow-direct-references = true
 
 [tool.ruff]
+extend-exclude = [".specify"]
 line-length = 100
 target-version = "py311"
 
