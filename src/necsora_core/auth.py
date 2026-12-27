@@ -13,10 +13,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
 
 from necsora_core import context
-from necsora_core.errors import Forbidden, Unauthorized
+from necsora_core.errors import Forbidden, ServiceUnavailable, Unauthorized
 from necsora_core.settings import ComponentSettings
 
 ALL_SCOPES = "*"
+UNREACHABLE = "The identity provider cannot be reached: the token cannot be checked"
 DEFAULT_ALGORITHMS = ("RS256", "ES256", "EdDSA")
 # Some CDNs (e.g. Cloudflare) reject the default "Python-urllib" user agent.
 USER_AGENT = "necsora-core"
@@ -63,12 +64,19 @@ class _JwksResolver:
     def __call__(self, token: str) -> Any:
         with self._lock:
             if self._client is None:
+                try:
+                    jwks_url = self._jwks_url or self._discover()
+                except (OSError, ValueError, KeyError) as exc:
+                    raise ServiceUnavailable(UNREACHABLE) from exc
                 self._client = jwt.PyJWKClient(
-                    self._jwks_url or self._discover(),
+                    jwks_url,
                     lifespan=600,
                     headers={"User-Agent": USER_AGENT},
                 )
-        return self._client.get_signing_key_from_jwt(token).key
+        try:
+            return self._client.get_signing_key_from_jwt(token).key
+        except jwt.PyJWKClientConnectionError as exc:
+            raise ServiceUnavailable(UNREACHABLE) from exc
 
 
 class TokenVerifier:
