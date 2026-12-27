@@ -55,9 +55,9 @@ A check that fails, or that could not be run, **MUST** be reported as such.
 Agents work autonomously: they carry a task through to the end without asking for confirmation at each step. An agent follows every rule above, and:
 
 - **MUST** read the repository's `AGENTS.md` before changing anything;
-- **MAY**, without asking, edit code and documentation, add dependencies, run commands, create branches, commit, push and open pull requests;
+- **MAY**, without asking, edit code and documentation, add dependencies, run commands, create branches, commit, push, open pull requests, and publish a release (version tag and images) once tests and CI pass, then update what depends on it;
 - **SHOULD**, when a detail is ambiguous, take the most reasonable option and state the assumption in its report, instead of stopping;
-- **MUST** ask before deleting data, volumes or environments, rewriting published history, publishing a release or deploying to production;
+- **MUST** ask before deleting data, volumes or environments, rewriting published history or deploying to production;
 - **MUST** ask when a task can only be completed by breaking one of these rules;
 - **MUST NOT** use production credentials.
 
