@@ -16,7 +16,7 @@ from necsora_conventions.rules import (
     version_key,
 )
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "best_version",
