@@ -25,14 +25,14 @@ These rules are binding. The full text is in the [Necsora development standards]
 
 ## Work autonomously
 
-Carry the task through to the end. You do not need to ask before editing, adding dependencies, running commands, creating branches, committing, pushing or opening pull requests. If a detail is ambiguous, take the most reasonable option and say what you assumed.
+Carry the task through to the end. You do not need to ask before editing, adding dependencies, running commands, creating branches, committing, pushing, opening pull requests or publishing a release (version tag and images) once tests and CI pass, then updating what depends on it. If a detail is ambiguous, take the most reasonable option and say what you assumed.
 
 Changes to authentication, permissions, tenant isolation, destructive migrations or security configuration go on a branch with a pull request: do not merge them, a person reviews them.
 
 ## Ask first
 
 - Deleting data, volumes or environments; rewriting published history.
-- Publishing a release or deploying to production.
+- Deploying to production.
 - When the task can only be completed by breaking a rule.
 
 ## Never
