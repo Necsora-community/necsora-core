@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 authors = [{ name = "Necsora" }]
 dependencies = [
     "pyyaml>=6.0",
-    "necsora-conventions @ git+https://github.com/Necsora-community/necsora-conventions@v0.5.0",
+    "necsora-conventions @ git+https://github.com/Necsora-community/necsora-conventions@v0.6.0",
 ]
 
 [project.optional-dependencies]
