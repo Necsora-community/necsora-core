@@ -43,6 +43,10 @@ A component complies with spec `v0` if:
 - [ ] contract tests run in CI
 - [ ] if exposed via MCP, every tool maps to an `operationId`
 - [ ] `LICENSE` and `NOTICE` are present
+- [ ] every table has the primary key `id_<table name>`, filled by a sequence; natural and composite keys are unique constraints
+- [ ] column names are in English, and foreign keys are named after the primary key they reference
+- [ ] every table has `created_by` and `updated_by`
+- [ ] fields with a finite set of values reference an `enum_<domain>` table, with no free text, `CHECK` list or `ENUM`
 
 ## Recommended README structure
 

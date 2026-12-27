@@ -122,6 +122,10 @@ A component is installed per application tenant: a (`tid`, `tenantId`) pair.
 - Column names **MUST** be in English.
 - A foreign key **MUST** reference the primary key of the other table and have its name, `id_<table name>`.
 - Every table **MUST** record who inserted the row (`created_by`) and who made the last change (`updated_by`).
+- A field with a finite set of values **MUST** reference a domain table with a foreign key, not hold free text, a `CHECK` list or a database `ENUM`. The domain table is named `enum_<domain>` and has, besides the key and the authorship columns:
+  - `code` (unique): what code and APIs use; the numeric key can differ between environments;
+  - `description`, `description_it`, `description_en`;
+  - `valid_from`, and `valid_to` (included; empty means still valid). A value past its dates stays readable on existing rows and **MUST NOT** be assigned to new ones.
 - With a shared Postgres (e.g. Supabase), each component uses a dedicated **schema** named after the component, and a database user with access to that schema only.
 
 ## MCP (agents)
