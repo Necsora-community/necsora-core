@@ -51,6 +51,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    UniqueConstraint,
     and_,
     delete,
     insert,
@@ -62,6 +63,7 @@ from sqlalchemy.orm import Session
 
 from necsora_core.auth import USER_AGENT, Principal, require_scopes
 from necsora_core.errors import Conflict, NotFound, Problem
+from necsora_core.tables import authorship_columns, primary_key
 from necsora_core.tenancy import Tenant, TenantDep
 from necsora_core.versions import is_valid_range, satisfies
 
@@ -97,12 +99,15 @@ class ModuleTables:
         self.installations = Table(
             "module_installations",
             metadata,
-            Column("customer_id", String(64), primary_key=True),
-            Column("tenant_id", String(64), primary_key=True),
+            primary_key("module_installations"),
+            Column("customer_id", String(64), nullable=False),
+            Column("tenant_id", String(64), nullable=False),
             Column("version", String(64), nullable=False),
             Column("active", Boolean, nullable=False),  # False: uninstalled, data kept
             Column("installed_at", DateTime(timezone=True), nullable=False),
             Column("updated_at", DateTime(timezone=True), nullable=False),
+            *authorship_columns(),
+            UniqueConstraint("customer_id", "tenant_id", name="uq_module_installations"),
         )
 
 
@@ -383,13 +388,16 @@ class RegistryTables:
         self.modules = Table(
             "installed_modules",
             metadata,
-            Column("customer_id", String(64), primary_key=True),
-            Column("tenant_id", String(64), primary_key=True),
-            Column("name", String(64), primary_key=True),
+            primary_key("installed_modules"),
+            Column("customer_id", String(64), nullable=False),
+            Column("tenant_id", String(64), nullable=False),
+            Column("name", String(64), nullable=False),
             Column("version", String(64), nullable=False),
             Column("requires", JSON, nullable=False),  # {name: version range}
             Column("installed_at", DateTime(timezone=True), nullable=False),
             Column("updated_at", DateTime(timezone=True), nullable=False),
+            *authorship_columns(),
+            UniqueConstraint("customer_id", "tenant_id", "name", name="uq_installed_modules"),
         )
 
 

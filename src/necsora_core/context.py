@@ -7,3 +7,5 @@ customer_id: ContextVar[str | None] = ContextVar("necsora_customer_id", default=
 """Customer tenant: the ``tid`` claim of the token."""
 tenant_id: ContextVar[str | None] = ContextVar("necsora_tenant_id", default=None)
 """Application tenant: the ``{tenantId}`` segment of the path."""
+user_id: ContextVar[str | None] = ContextVar("necsora_user_id", default=None)
+"""Who is calling: the ``sub`` claim of the token."""

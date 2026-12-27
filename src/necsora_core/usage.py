@@ -39,6 +39,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    UniqueConstraint,
     and_,
     delete,
     insert,
@@ -51,11 +52,13 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from necsora_core.auth import Principal, require_scopes
 from necsora_core.ids import new_ulid
+from necsora_core.tables import authorship_columns, primary_key
 
 logger = logging.getLogger(__name__)
 
 VERSIONED = re.compile(r"^/v\d+/")
 NO_TENANT = ""  # the application tenant of calls that have none (account-level operations)
+WRITER = "system:usage"  # who writes what no caller wrote: counters, anonymous calls
 
 
 class UsageTables:
@@ -65,18 +68,24 @@ class UsageTables:
         self.hourly = Table(
             "usage_hourly",
             metadata,
-            Column("customer_id", String(64), primary_key=True),
-            Column("tenant_id", String(64), primary_key=True),  # "" when there is none
-            Column("hour", DateTime(timezone=True), primary_key=True),
-            Column("operation", String(200), primary_key=True),  # "GET /v1/tenants/{tenantId}/x"
+            primary_key("usage_hourly"),
+            Column("customer_id", String(64), nullable=False),
+            Column("tenant_id", String(64), nullable=False),  # "" when there is none
+            Column("hour", DateTime(timezone=True), nullable=False),
+            Column("operation", String(200), nullable=False),  # "GET /v1/tenants/{tenantId}/x"
             Column("requests", Integer, nullable=False, default=0),
             Column("errors", Integer, nullable=False, default=0),  # status >= 400
             Column("duration_ms", Integer, nullable=False, default=0),  # sum, for the average
+            *authorship_columns(),
+            UniqueConstraint(
+                "customer_id", "tenant_id", "hour", "operation", name="uq_usage_hourly"
+            ),
         )
         self.calls = Table(
             "usage_calls",
             metadata,
-            Column("id", String(26), primary_key=True),  # a ULID: ordering by id is by time
+            primary_key("usage_calls"),
+            Column("call_id", String(26), nullable=False),  # a ULID: ordering by it is by time
             Column("at", DateTime(timezone=True), nullable=False),
             Column("customer_id", String(64), nullable=False),  # "" when the caller is unknown
             Column("tenant_id", String(64), nullable=False),  # "" when there is none
@@ -88,7 +97,9 @@ class UsageTables:
             Column("status", Integer, nullable=False),
             Column("duration_ms", Integer, nullable=False),
             Column("correlation_id", String(128), nullable=True),
-            Index("ix_usage_calls_customer_id_id", "customer_id", "id"),
+            *authorship_columns(),
+            UniqueConstraint("call_id", name="uq_usage_calls"),
+            Index("ix_usage_calls_customer_id_call_id", "customer_id", "call_id"),
             Index("ix_usage_calls_at", "at"),
         )
 
@@ -184,8 +195,11 @@ class UsageMeter:
     ) -> None:
         """Keep one call for the log. Past ``max_pending_calls`` unwritten rows (the database
         is down) the oldest are dropped, so memory stays bounded."""
+        author = (subject or WRITER)[:200]
         row = {
-            "id": new_ulid(),
+            "created_by": author,
+            "updated_by": author,
+            "call_id": new_ulid(),
             "at": self.clock(),
             "customer_id": (customer_id or "")[:64],
             "tenant_id": (tenant_id or NO_TENANT)[:64],
@@ -261,12 +275,12 @@ class UsageMeter:
         if until is not None:
             query = query.where(t.c.at < until)
         if before is not None:
-            query = query.where(t.c.id < before)
-        query = query.order_by(t.c.id.desc()).limit(limit)
+            query = query.where(t.c.call_id < before)
+        query = query.order_by(t.c.call_id.desc()).limit(limit)
         with self.engine.connect() as connection:
             return [
                 CallRow(
-                    id=row.id,
+                    id=row.call_id,
                     at=_utc(row.at),
                     tenant_id=row.tenant_id,
                     subject=row.subject,
@@ -313,6 +327,7 @@ class UsageMeter:
             t.c.operation == operation,
         )
         bump = {
+            "updated_by": WRITER,
             "requests": t.c.requests + counter.requests,
             "errors": t.c.errors + counter.errors,
             "duration_ms": t.c.duration_ms + counter.duration_ms,
@@ -323,6 +338,8 @@ class UsageMeter:
             try:
                 connection.execute(
                     insert(t).values(
+                        created_by=WRITER,
+                        updated_by=WRITER,
                         customer_id=customer,
                         tenant_id=tenant,
                         hour=hour,

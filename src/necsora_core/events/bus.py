@@ -18,8 +18,10 @@ from necsora_core import context
 from necsora_core.events.brokers import Broker, InMemoryBroker, subject_for
 from necsora_core.events.envelope import make_event
 from necsora_core.events.tables import EventTables
+from necsora_core.tables import current_user
 
 logger = logging.getLogger("necsora.events")
+RELAY = "system:outbox-relay"
 
 EventHandler = Callable[[Session, dict[str, Any]], None]
 
@@ -79,11 +81,13 @@ class EventBus:
         )
         session.execute(
             self.tables.outbox.insert().values(
-                id=event["id"],
+                event_id=event["id"],
                 type=event_type,
                 payload=json.dumps(event, separators=(",", ":"), ensure_ascii=False),
                 created_at=datetime.now(UTC),
                 attempts=0,
+                created_by=current_user(f"system:{self.component}"),
+                updated_by=current_user(f"system:{self.component}"),
             )
         )
         if self._loop is not None:  # wake the relay now instead of waiting for the next round
@@ -93,13 +97,13 @@ class EventBus:
     def _pending(self) -> list[tuple[str, str]]:
         outbox = self.tables.outbox
         query = (
-            select(outbox.c.id, outbox.c.payload)
+            select(outbox.c.event_id, outbox.c.payload)
             .where(outbox.c.published_at.is_(None))
-            .order_by(outbox.c.id)
+            .order_by(outbox.c.event_id)
             .limit(self.relay_batch)
         )
         with self.engine.connect() as connection:
-            return [(row.id, row.payload) for row in connection.execute(query)]
+            return [(row.event_id, row.payload) for row in connection.execute(query)]
 
     def _mark(self, published: list[str], failed: dict[str, str]) -> None:
         outbox = self.tables.outbox
@@ -107,14 +111,22 @@ class EventBus:
             if published:
                 connection.execute(
                     update(outbox)
-                    .where(outbox.c.id.in_(published))
-                    .values(published_at=datetime.now(UTC), attempts=outbox.c.attempts + 1)
+                    .where(outbox.c.event_id.in_(published))
+                    .values(
+                        published_at=datetime.now(UTC),
+                        attempts=outbox.c.attempts + 1,
+                        updated_by=RELAY,
+                    )
                 )
             for event_id, error in failed.items():
                 connection.execute(
                     update(outbox)
-                    .where(outbox.c.id == event_id)
-                    .values(attempts=outbox.c.attempts + 1, last_error=error[:1000])
+                    .where(outbox.c.event_id == event_id)
+                    .values(
+                        attempts=outbox.c.attempts + 1,
+                        last_error=error[:1000],
+                        updated_by=RELAY,
+                    )
                 )
 
     async def relay_once(self) -> int:
@@ -184,9 +196,11 @@ class EventBus:
         cid_token = context.correlation_id.set(event.get("correlationid"))
         customer_token = context.customer_id.set(event.get("customerid"))
         tid_token = context.tenant_id.set(event.get("tenantid"))
+        user_token = context.user_id.set(f"system:{_durable_name(self.component, handler)}")
         try:
             return await run_in_threadpool(self._process, handler, event)
         finally:
+            context.user_id.reset(user_token)
             context.correlation_id.reset(cid_token)
             context.tenant_id.reset(tid_token)
             context.customer_id.reset(customer_token)

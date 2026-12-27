@@ -200,7 +200,7 @@ def call_rows(parts):
     engine, tables, meter = parts
     meter.flush()
     with engine.connect() as connection:
-        return list(connection.execute(select(tables.calls).order_by(tables.calls.c.id)))
+        return list(connection.execute(select(tables.calls).order_by(tables.calls.c.call_id)))
 
 
 def test_every_versioned_call_is_logged_with_who_and_what(client, parts, issuer):

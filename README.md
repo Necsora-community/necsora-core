@@ -139,6 +139,10 @@ app.include_router(registry_router(registry, "gym-manager"), prefix="/v1")
 - The register holds the version that was installed in the tenant. After deploying a new version of a module, `PUT` it again to upgrade.
 - The token `headers_for` returns must belong to the customer it is asked for. The one-line lambda above is right only for an application with a single customer.
 
+## Tables
+
+Every table has the primary key `id_<table>` from a sequence and records `created_by` and `updated_by`. Declare your own tables with `primary_key` and `authorship_columns` from `necsora_core.tables`.
+
 ## Calling other components
 
 An agent or application holds one catalog token (`ncat_...`). To call a component it needs a token the catalog signed for that component, valid for an hour. `TokenSource` asks for it once per component, keeps it until a minute before it expires and renews it, so you do not have to:
