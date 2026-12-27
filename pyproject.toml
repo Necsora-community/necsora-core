@@ -39,6 +39,7 @@ build-backend = "hatchling.build"
 packages = ["src/necsora_core"]
 
 [tool.ruff]
+extend-exclude = [".specify"]
 line-length = 100
 target-version = "py312"
 
