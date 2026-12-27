@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-27
+
 ### Fixed
 - When the identity provider cannot be reached, requests are refused with 503 instead of failing with 500 (discovery) or 401 (keys)
 
