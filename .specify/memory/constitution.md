@@ -2,7 +2,7 @@
 
 Reads an `application.yaml`, validates it and generates the deployment files. See `README.md`.
 
-- The format it reads is defined in `necsora-conventions` (`docs/04-composition.md`).
+- The format it reads is defined in `necsora-core` (`docs/04-composition.md`).
 - What it generates decides whether authentication is on: treat that as security configuration.
 
 ## Core Principles
