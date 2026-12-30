@@ -1,15 +1,12 @@
 """Command line validator.
 
 Usage:
-    necsora-validate <file> [<file> ...] [--components DIR] [--check-files]
+    necsora-validate <file> [<file> ...] [--check-files]
 
 Automatically detects:
   - component manifests   (kind: Component)
-  - application manifests (kind: Application)
   - CloudEvents events     (JSON files with "specversion")
 
-For applications, --components points to a directory containing
-<name>/component.yaml for each component in the catalog.
 """
 
 from __future__ import annotations

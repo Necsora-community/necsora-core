@@ -6,14 +6,13 @@ import yaml
 from necsora_core.deployer.cli import main
 
 GYM = Path(__file__).parent / "fixtures" / "gym"
+ROOT = GYM / "gym-manager" / "component.yaml"
 
 
 @pytest.fixture
 def compose(tmp_path):
     out = tmp_path / "out"
-    code = main(
-        [str(GYM / "application.yaml"), "--components", str(GYM / "components"), "-o", str(out)]
-    )
+    code = main([str(ROOT), "--components", str(GYM / "components"), "-o", str(out)])
     assert code == 0
     return yaml.safe_load((out / "docker-compose.yaml").read_text()), out
 
@@ -55,12 +54,12 @@ def test_only_the_gateway_is_published(compose):
     assert all("ports" not in services[n] for n in ("identity", "gym-manager", "notifications"))
     caddyfile = (out / "Caddyfile").read_text()
     assert "handle_path /auth/*" in caddyfile
+    assert "handle_path /notifications/*" in caddyfile
     assert "reverse_proxy gym-manager:8080" in caddyfile
-    assert "notifications" not in caddyfile
 
 
 def build(tmp_path, *options):
-    args = [str(GYM / "application.yaml"), "--components", str(GYM / "components")]
+    args = [str(ROOT), "--components", str(GYM / "components")]
     return main([*args, "-o", str(tmp_path), *options])
 
 
@@ -74,11 +73,8 @@ def test_oidc_reads_the_issuer_from_the_environment(tmp_path):
 
 
 def test_production(tmp_path):
-    frontend = tmp_path / "dist"
-    frontend.mkdir()
-    (frontend / "index.html").write_text("<p>app</p>")
     out = tmp_path / "out"
-    assert build(out, "--target", "production", "--frontend", str(frontend)) == 0
+    assert build(out, "--target", "production") == 0
     doc = yaml.safe_load((out / "docker-compose.yaml").read_text())
     services = doc["services"]
     assert "mail" not in services
@@ -87,10 +83,9 @@ def test_production(tmp_path):
     assert services["identity"]["environment"]["AUTH_MODE"] == "oidc"
     assert "${POSTGRES_PASSWORD:?" in services["identity"]["environment"]["DB_URL"]
     assert services["gateway"]["ports"] == ["80:80", "443:443"]
-    assert f"{frontend}:/srv/www:ro" in services["gateway"]["volumes"]
     assert all(s["restart"] == "unless-stopped" for s in services.values())
     caddyfile = (out / "Caddyfile").read_text()
-    assert "{$GATEWAY_HOST} {" in caddyfile and "file_server" in caddyfile
+    assert "{$GATEWAY_HOST} {" in caddyfile
 
 
 def test_production_refuses_no_authentication(tmp_path, capsys):
@@ -104,24 +99,40 @@ def test_startup_order(compose):
     assert services["gym-manager"]["depends_on"]["identity"] == {"condition": "service_started"}
 
 
-def test_invalid_application_is_not_generated(tmp_path, capsys):
-    doc = yaml.safe_load((GYM / "application.yaml").read_text())
-    doc["components"] = [c for c in doc["components"] if c["name"] != "identity"]
-    app = tmp_path / "application.yaml"
-    app.write_text(yaml.safe_dump(doc))
-    (tmp_path / "gym-manager").symlink_to(GYM / "gym-manager")
+def changed_gym(tmp_path, change) -> Path:
+    """A copy of the gym component with its manifest changed."""
+    folder = tmp_path / "gym-manager"
+    folder.mkdir()
+    doc = yaml.safe_load(ROOT.read_text())
+    change(doc)
+    (folder / "component.yaml").write_text(yaml.safe_dump(doc))
+    return folder / "component.yaml"
+
+
+def test_invalid_composition_is_not_generated(tmp_path, capsys):
+    def without_the_signing_key(doc):
+        del doc["requires"]["components"][0]["secretRef"]
+
+    app = changed_gym(tmp_path, without_the_signing_key)
     code = main([str(app), "--components", str(GYM / "components"), "-o", str(tmp_path / "o")])
     assert code == 1
-    assert "requires component 'identity'" in capsys.readouterr().err
+    assert "IDENTITY_SIGNING_KEY" in capsys.readouterr().err
     assert not (tmp_path / "o").exists()
 
 
 def test_unsupported_resource_is_reported(tmp_path, capsys):
-    doc = yaml.safe_load((GYM / "application.yaml").read_text())
-    doc["resources"].append({"name": "model", "type": "llm"})
-    app = tmp_path / "application.yaml"
-    app.write_text(yaml.safe_dump(doc))
-    (tmp_path / "gym-manager").symlink_to(GYM / "gym-manager")
+    def with_a_model(doc):
+        doc["requires"]["resources"].append({"name": "model", "type": "llm"})
+
+    app = changed_gym(tmp_path, with_a_model)
     code = main([str(app), "--components", str(GYM / "components"), "-o", str(tmp_path / "o")])
     assert code == 1
     assert "llm" in capsys.readouterr().err
+
+
+def test_an_application_manifest_is_refused(tmp_path, capsys):
+    app = tmp_path / "application.yaml"
+    app.write_text("kind: Application\n")
+    with pytest.raises(SystemExit):
+        main([str(app), "-o", str(tmp_path / "o")])
+    assert "not a component.yaml" in capsys.readouterr().err

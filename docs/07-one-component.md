@@ -1,6 +1,6 @@
 # 7. One concept: the component (accepted)
 
-Status: **accepted on 2026-12-30, being implemented**. It replaces the distinction between component, module and application.
+Status: **accepted on 2026-12-30, implemented**. It replaces the distinction between component, module and application.
 
 ## The idea
 

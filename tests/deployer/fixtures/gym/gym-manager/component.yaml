@@ -29,6 +29,14 @@ requires:
   components:
     - name: identity
       version: ^0.1
+      path: /auth
+      config:
+        IDENTITY_ISSUER_URL: http://localhost:8080
+      secretRef: [IDENTITY_SIGNING_KEY]
+    - name: notifications
+      version: ^0.1
+      config:
+        NOTIFICATIONS_DEFAULT_SENDER: info@palestre.example
 security:
   auth: oidc
   scopes:

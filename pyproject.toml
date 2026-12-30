@@ -1,6 +1,6 @@
 [project]
 name = "necsora-core"
-version = "0.12.0"
+version = "0.13.0"
 description = "Shared runtime and conventions of Necsora: component runtime, manifest schemas and validator"
 readme = "README.md"
 license = "AGPL-3.0-only"

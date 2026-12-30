@@ -431,5 +431,8 @@ def validate_document(
     if isinstance(doc, dict) and doc.get("kind") == "Component":
         return "Component", check_component(doc, base, check_files)
     if isinstance(doc, dict) and doc.get("kind") == "Application":
-        return "Application", check_application(doc, base, catalog or {})
+        return "Application", [
+            "applications are components now: "
+            "write a component.yaml with requires.components (docs/04-composition.md)"
+        ]
     return "?", ["unrecognized document type"]

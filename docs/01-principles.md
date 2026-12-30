@@ -14,7 +14,7 @@
 | Term | Meaning |
 |---|---|
 | **Component** | Reusable, independently releasable unit, described by `component.yaml` |
-| **Application** | Composition of components and resources, described by `application.yaml` |
+| **Application** | A component together with those it requires, deployed as one |
 | **Resource** | Infrastructure required by a component (Postgres, Redis, object storage, broker) |
 | **Capability** | What a component provides: API, events, MCP tools, library |
 | **Customer tenant** | The account of whoever uses a component, identified by the `tid` claim; the unit of authentication, metering and cost |

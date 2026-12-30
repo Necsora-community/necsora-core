@@ -28,5 +28,4 @@ jobs:
           necsora-validate \
             examples/components/*/component.yaml \
             examples/events/*.json \
-            examples/applications/*.yaml \
             --components examples/components

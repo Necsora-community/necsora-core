@@ -2,7 +2,7 @@
 
 The component being deployed is the root: it is built from its folder and served at ``/``. What it
 requires, directly or not, runs once each, under its own path. The result has the shape of an
-``application.yaml``, so that validation and generation are the same for both.
+the same internal form validation and generation work on.
 """
 
 from __future__ import annotations
