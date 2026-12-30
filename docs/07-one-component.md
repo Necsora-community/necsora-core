@@ -1,6 +1,6 @@
-# 7. One concept: the component (proposal)
+# 7. One concept: the component (accepted)
 
-Status: **proposal, not implemented**. It replaces the distinction between component, module and application.
+Status: **accepted on 2026-12-30, being implemented**. It replaces the distinction between component, module and application.
 
 ## The idea
 
@@ -82,8 +82,8 @@ Each step is released and usable on its own.
 5. The B2C application becomes a component; its register and modules screen are removed.
 6. `application-template` is archived and `kind: Application` is removed.
 
-## Decisions to take
+## Decisions taken
 
-1. **Per-tenant activation.** The proposal drops it. It is needed only if different tenants of one installation must have different components enabled, for example modules sold separately.
-2. **Frontends.** The proposal keeps them separate, linked by a menu. The alternative is one shell that loads the screens of every component: more uniform for users, much more to build and to keep compatible.
-3. **Name.** The proposal keeps "component".
+1. **Per-tenant activation.** Dropped: every tenant has all the components.
+2. **Frontends.** Separate, linked by a menu.
+3. **Name.** "Component".
