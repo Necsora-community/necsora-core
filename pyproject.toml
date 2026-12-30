@@ -1,15 +1,15 @@
 [project]
 name = "necsora-deployer"
-version = "0.1.1"
+version = "0.2.0"
 description = "Turns a Necsora application.yaml into a running deployment"
 readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE"]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [{ name = "Necsora" }]
 dependencies = [
     "pyyaml>=6.0",
-    "necsora-conventions @ git+https://github.com/Necsora-community/necsora-conventions@v0.6.0",
+    "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.9.0",
 ]
 
 [project.optional-dependencies]
@@ -31,7 +31,7 @@ allow-direct-references = true
 [tool.ruff]
 extend-exclude = [".specify"]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
