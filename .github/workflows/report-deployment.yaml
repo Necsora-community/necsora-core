@@ -1,0 +1,132 @@
+# Reusable workflow: tell the Necsora catalog where a component runs.
+#
+# Call it after the deploy job succeeded, so that agents can answer "where does X run?".
+#
+#   jobs:
+#     deploy:
+#       ...
+#     report:
+#       needs: deploy
+#       uses: necsora-community/necsora-core/.github/workflows/report-deployment.yaml@v0
+#       with:
+#         catalog-url: https://catalog.example.org
+#         environment: production                 # test | production
+#         url: https://identity.example.org       # optional: where the component is reachable
+#       secrets:
+#         catalog-token: ${{ secrets.CATALOG_REPORT_KEY }}
+#
+# The component name and version come from component.yaml unless given as inputs.
+# Authentication: either `catalog-token` (a bearer token with scope necsora-catalog:report) or the
+# `oidc-*` secrets with `oidc-token-url` (client credentials grant, scope necsora-catalog:report).
+
+name: report-deployment
+
+on:
+  workflow_call:
+    inputs:
+      catalog-url:
+        description: Base URL of the catalog, e.g. https://catalog.example.org
+        type: string
+        required: true
+      environment:
+        description: Where the component runs, test or production
+        type: string
+        required: true
+      action:
+        description: report (default) records the deployment; remove records that it is gone
+        type: string
+        default: report
+      component:
+        description: Component name; default is metadata.name of component.yaml
+        type: string
+        default: ""
+      version:
+        description: Deployed version; default is metadata.version of component.yaml
+        type: string
+        default: ""
+      url:
+        description: Where the deployed component is reachable (optional)
+        type: string
+        default: ""
+      oidc-token-url:
+        description: Token endpoint of the identity provider, used with the oidc-* secrets
+        type: string
+        default: ""
+    secrets:
+      catalog-token:
+        description: Bearer token with scope necsora-catalog:report
+        required: false
+      oidc-client-id:
+        description: Client id with scope necsora-catalog:report (client credentials)
+        required: false
+      oidc-client-secret:
+        description: Client secret (client credentials)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        if: ${{ inputs.component == '' || inputs.version == '' }}
+        with:
+          sparse-checkout: component.yaml
+          sparse-checkout-cone-mode: false
+      - name: Report to the catalog
+        env:
+          CATALOG_URL: ${{ inputs.catalog-url }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          ACTION: ${{ inputs.action }}
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+          DEPLOY_URL: ${{ inputs.url }}
+          OIDC_TOKEN_URL: ${{ inputs.oidc-token-url }}
+          CATALOG_TOKEN: ${{ secrets.catalog-token }}
+          OIDC_CLIENT_ID: ${{ secrets.oidc-client-id }}
+          OIDC_CLIENT_SECRET: ${{ secrets.oidc-client-secret }}
+        run: |
+          set -euo pipefail
+
+          case "$ENVIRONMENT" in test | production) ;; *)
+            echo "::error::environment must be test or production, not '$ENVIRONMENT'"; exit 1 ;;
+          esac
+          case "$ACTION" in report | remove) ;; *)
+            echo "::error::action must be report or remove, not '$ACTION'"; exit 1 ;;
+          esac
+
+          [ -n "$COMPONENT" ] || COMPONENT=$(yq '.metadata.name' component.yaml)
+          if [ "$ACTION" = report ]; then
+            [ -n "$VERSION" ] || VERSION=$(yq '.metadata.version' component.yaml)
+          fi
+
+          if [ -z "$CATALOG_TOKEN" ]; then
+            if [ -z "$OIDC_TOKEN_URL" ] || [ -z "$OIDC_CLIENT_ID" ] || [ -z "$OIDC_CLIENT_SECRET" ]; then
+              echo "::error::give catalog-token, or oidc-token-url with oidc-client-id and oidc-client-secret"
+              exit 1
+            fi
+            CATALOG_TOKEN=$(curl -sS --fail-with-body --max-time 30 --retry 3 \
+              -X POST "$OIDC_TOKEN_URL" \
+              --data-urlencode grant_type=client_credentials \
+              --data-urlencode "client_id=$OIDC_CLIENT_ID" \
+              --data-urlencode "client_secret=$OIDC_CLIENT_SECRET" \
+              --data-urlencode scope=necsora-catalog:report | jq -er .access_token)
+          fi
+          echo "::add-mask::$CATALOG_TOKEN"
+
+          endpoint="${CATALOG_URL%/}/v1/components/${COMPONENT}/deployments/${ENVIRONMENT}"
+          if [ "$ACTION" = report ]; then
+            body=$(jq -nc --arg version "$VERSION" --arg url "$DEPLOY_URL" \
+              '{version: $version} + (if $url == "" then {} else {url: $url} end)')
+            echo "Reporting $COMPONENT $VERSION in $ENVIRONMENT"
+            curl -sS --fail-with-body --max-time 30 --retry 3 -X PUT "$endpoint" \
+              -H "Authorization: Bearer $CATALOG_TOKEN" -H "Content-Type: application/json" \
+              -d "$body"
+            echo
+          else
+            echo "Removing $COMPONENT from $ENVIRONMENT"
+            curl -sS --fail-with-body --max-time 30 --retry 3 -X DELETE "$endpoint" \
+              -H "Authorization: Bearer $CATALOG_TOKEN"
+          fi
