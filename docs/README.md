@@ -21,6 +21,7 @@ An application is itself a manifest (`application.yaml`) that lists its componen
 | [`04-composition.md`](04-composition.md) | `application.yaml` specification and how an app is composed |
 | [`05-component-repo-layout.md`](05-component-repo-layout.md) | Standard layout of a component repository and compliance checklist |
 | [`06-development-standards.md`](06-development-standards.md) | How code is written, verified and released, by people and agents |
+| [`07-one-component.md`](07-one-component.md) | Component and application become one concept |
 | [`workflows.md`](workflows.md) | Reusable GitHub Actions workflows: CI of a component, deployment report |
 | [`deployer.md`](deployer.md) | `necsora-deploy`: from `application.yaml` to the deployment files |
 | [`schemas/`](../schemas/) | JSON Schemas for manifests and events |
