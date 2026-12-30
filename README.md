@@ -10,7 +10,7 @@ CI for Python components generated from [`component-template`](https://github.co
 |---|---|
 | `lint` | `ruff check` and `ruff format --check` |
 | `test` | `pytest` (no external services needed) |
-| `manifest` | `component.yaml` against the [conventions](https://github.com/necsora-community/necsora-conventions) schema and rules, including referenced files |
+| `manifest` | `component.yaml` against the [conventions](https://github.com/necsora-community/necsora-core/tree/main/docs) schema and rules, including referenced files |
 | `docker` | The image builds (not pushed) |
 
 ### Usage
@@ -35,7 +35,7 @@ jobs:
 | Input | Default | Description |
 |---|---|---|
 | `python-version` | `3.12` | Python version for lint and tests |
-| `conventions-ref` | `main` | Git ref of `necsora-community/necsora-conventions` used for manifest validation |
+| `conventions-ref` | `main` | Git ref of `necsora-community/necsora-core` used for manifest validation |
 | `docker-build` | `true` | Build the Docker image |
 
 ## `report-deployment.yaml`
