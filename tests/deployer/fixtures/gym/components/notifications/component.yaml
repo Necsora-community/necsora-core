@@ -1,0 +1,72 @@
+apiVersion: necsora.com/v0
+kind: Component
+metadata:
+  name: notifications
+  version: 0.1.0
+  description: Sends notifications via email, push and webhook, with templates and history
+  license: AGPL-3.0-only
+  repository: https://github.com/necsora/notifications
+  tags: [email, push, webhook, notifications]
+  maturity: experimental
+
+runtime:
+  image: ghcr.io/necsora/notifications:0.1.0
+  port: 8080
+
+provides:
+  api:
+    openapi: ./api/openapi.yaml
+    basePath: /v1
+  events:
+    - type: com.necsora.notifications.notification.sent
+      schema: ./events/notification.sent.json
+    - type: com.necsora.notifications.notification.failed
+      schema: ./events/notification.failed.json
+  mcp:
+    enabled: true
+  library:
+    - language: python
+      package: necsora-notifications
+
+consumes:
+  events:
+    - type: com.necsora.identity.user.created
+      required: false
+
+requires:
+  resources:
+    - name: db
+      type: postgres
+    - name: bus
+      type: broker
+    - name: mail
+      type: smtp
+  components:
+    - name: identity
+      version: ^0.1
+
+config:
+  - name: NOTIFICATIONS_DEFAULT_SENDER
+    description: Default sender for emails
+    required: true
+  - name: NOTIFICATIONS_WELCOME_ENABLED
+    description: Send a welcome email to every new user
+    default: true
+  - name: NOTIFICATIONS_PUSH_KEY
+    description: Key for the push notification service
+    secret: true
+
+security:
+  auth: oidc
+  scopes:
+    - notifications:send
+    - notifications:read
+  tenancy: multi
+
+agent:
+  summary: >
+    Use this component when an application needs to notify users or
+    external systems about an event. It does not manage user preferences.
+  examples:
+    - "Send a welcome email when a user signs up"
+    - "Notify an external system via webhook when a payment fails"

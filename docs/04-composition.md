@@ -64,7 +64,7 @@ gateway:
 | `catalog.json` | Summary of the app's APIs, events and MCP tools, useful for agents |
 
 The composer is a separate project: this specification only defines its input format and rules.
-The reference one is [`necsora-deployer`](https://github.com/Necsora-community/necsora-deployer),
+The reference one is [`necsora-deploy`](deployer.md),
 which generates a `docker-compose.yaml` and a Caddy gateway; there, tokens are checked by the
 components. [`application-template`](https://github.com/Necsora-community/application-template)
 creates a new application repository ready for it.

@@ -1,0 +1,37 @@
+apiVersion: necsora.com/v0
+kind: Component
+metadata:
+  name: gym-manager
+  version: 0.1.0
+  description: Members, courses and bookings for gyms
+  license: AGPL-3.0-only
+  repository: https://github.com/necsora/gym-manager
+  maturity: experimental
+runtime:
+  image: ghcr.io/necsora/gym-manager:0.1.0
+  port: 8080
+provides:
+  api:
+    openapi: ./api/openapi.yaml
+    basePath: /v1
+  events:
+    - type: com.necsora.gym-manager.booking.created
+consumes:
+  events:
+    - type: com.necsora.identity.user.created
+      required: true
+requires:
+  resources:
+    - name: db
+      type: postgres
+    - name: bus
+      type: broker
+  components:
+    - name: identity
+      version: ^0.1
+security:
+  auth: oidc
+  scopes:
+    - gym-manager:read
+    - gym-manager:write
+  tenancy: multi
