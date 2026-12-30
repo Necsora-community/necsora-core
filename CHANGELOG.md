@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-30
+
+### Added
+- The reusable workflows of the former `necsora-workflows` repository: `python-component` and `report-deployment`
+
+### Upgrade
+In `uses:`, replace `necsora-community/necsora-workflows/` with `necsora-community/necsora-core/`. The tag `v0` and the inputs do not change.
+
 ## [0.9.0] - 2026-12-30
 
 ### Added

@@ -35,12 +35,16 @@ necsora-validate component.yaml --check-files
 necsora-validate application.yaml --components manifests
 ```
 
+## Shared workflows
+
+The reusable GitHub Actions workflows of the components are in `.github/workflows/`: see [docs/workflows.md](docs/workflows.md).
+
 ## Install
 
 ```bash
-pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.8.1"
+pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.10.0"
 # extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
-pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.8.1"
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.10.0"
 ```
 
 ## Usage

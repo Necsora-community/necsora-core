@@ -4,7 +4,7 @@
 #
 #   jobs:
 #     component:
-#       uses: necsora-community/necsora-workflows/.github/workflows/python-component.yaml@v0
+#       uses: necsora-community/necsora-core/.github/workflows/python-component.yaml@v0
 #       with:
 #         python-version: "3.12"
 #         working-directory: backend            # optional, default "."

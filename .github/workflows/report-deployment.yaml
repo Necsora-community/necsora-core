@@ -7,7 +7,7 @@
 #       ...
 #     report:
 #       needs: deploy
-#       uses: necsora-community/necsora-workflows/.github/workflows/report-deployment.yaml@v0
+#       uses: necsora-community/necsora-core/.github/workflows/report-deployment.yaml@v0
 #       with:
 #         catalog-url: https://catalog.example.org
 #         environment: production                 # test | production

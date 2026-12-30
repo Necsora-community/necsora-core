@@ -73,4 +73,4 @@ Changes to authentication, permissions, tenant isolation, destructive migrations
 | Docker image builds | CI |
 | Everything else | Review |
 
-The checks marked CI are those of the shared `python-component` workflow in `necsora-workflows`. A repository that does not use it **SHOULD** run the same checks in its own workflow.
+The checks marked CI are those of the shared `python-component` workflow in `necsora-core` ([Shared workflows](workflows.md)). A repository that does not use it **SHOULD** run the same checks in its own workflow.

@@ -1,4 +1,4 @@
-# workflows
+# Shared workflows
 
 Reusable GitHub Actions workflows shared by [Necsora](https://necsora.com) repositories. A fix here reaches every component at once, without touching their repositories.
 
@@ -25,7 +25,7 @@ on:
 
 jobs:
   component:
-    uses: necsora-community/necsora-workflows/.github/workflows/python-component.yaml@v0
+    uses: necsora-community/necsora-core/.github/workflows/python-component.yaml@v0
     with:
       python-version: "3.12"
 ```
@@ -49,7 +49,7 @@ jobs:
     # ... your deployment ...
   report:
     needs: deploy
-    uses: necsora-community/necsora-workflows/.github/workflows/report-deployment.yaml@v0
+    uses: necsora-community/necsora-core/.github/workflows/report-deployment.yaml@v0
     with:
       catalog-url: https://catalog.example.org
       environment: production              # test | production
@@ -81,12 +81,8 @@ Authentication, one of:
 
 ## Versioning
 
-Releases are tagged `v0.1.0`, `v0.2.0`, … and the moving major tag (`v0`) always points to the latest compatible release. Components reference `@v0`, so they receive fixes automatically; breaking changes go to `v1`.
+The workflows are released with `necsora-core` (`vX.Y.Z`). The moving tag `v0` points to the latest compatible release: components reference `@v0`, so they receive fixes automatically; breaking changes go to `v1`. Moving it is part of every release:
 
 ```bash
-git tag v0.2.0 && git tag -f v0 && git push origin v0.2.0 && git push -f origin v0
+git tag v0.10.0 && git tag -f v0 && git push origin v0.10.0 && git push -f origin v0
 ```
-
-## License
-
-[GNU AGPL-3.0](LICENSE), with the attribution requirement in [`NOTICE`](NOTICE).
