@@ -35,6 +35,10 @@ necsora-validate component.yaml --check-files
 necsora-validate application.yaml --components manifests
 ```
 
+## Deployer
+
+`necsora-deploy` turns an `application.yaml` into the deployment files: see [docs/deployer.md](docs/deployer.md).
+
 ## Shared workflows
 
 The reusable GitHub Actions workflows of the components are in `.github/workflows/`: see [docs/workflows.md](docs/workflows.md).
@@ -42,9 +46,9 @@ The reusable GitHub Actions workflows of the components are in `.github/workflow
 ## Install
 
 ```bash
-pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.10.0"
+pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.11.0"
 # extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
-pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.10.0"
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.11.0"
 ```
 
 ## Usage

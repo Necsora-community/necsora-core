@@ -1,14 +1,14 @@
-# necsora-deployer
+# Deployer
 
-The *composer* described in `necsora-core` (docs/04-composition.md): it reads an
+The *composer* described in [Composition](04-composition.md): it reads an
 `application.yaml`, validates it, and generates the deployment files.
 
-> Status: v0.1: local development and a single production server.
+> Status: local development and a single production server. Part of `necsora-core` (formerly `necsora-deployer`).
 
 ## Usage
 
 ```bash
-pip install -e .            # needs necsora-core
+pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.11.0"
 necsora-deploy application.yaml --catalog http://localhost:8080 -o deploy
 IDENTITY_SIGNING_KEY=... docker compose -f deploy/docker-compose.yaml up
 ```

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import yaml
+
 from necsora_core.conventions import check_application
 from necsora_core.conventions.rules import load_catalog
 

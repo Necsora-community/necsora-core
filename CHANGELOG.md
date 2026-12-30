@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-30
+
+### Added
+- The former `necsora-deployer`: `necsora_core.deployer` and the `necsora-deploy` command
+
+### Upgrade
+Install `necsora-core` instead of `necsora-deployer`. The command, its arguments and the files it generates do not change.
+
 ## [0.10.0] - 2026-12-30
 
 ### Added

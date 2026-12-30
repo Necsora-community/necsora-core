@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from necsora_deployer.cli import main
+from necsora_core.deployer.cli import main
 
 GYM = Path(__file__).parent / "fixtures" / "gym"
 

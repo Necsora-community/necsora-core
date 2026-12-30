@@ -54,5 +54,6 @@ Shared runtime library of the Necsora components: logging, errors, auth, tenancy
 
 - Components and templates depend on its public API: a breaking change needs an `Upgrade` note in `CHANGELOG.md`.
 - A lot of this code is authentication and tenant isolation: put changes to those on a branch with a pull request.
+- What the deployer (`necsora_core.deployer`) generates decides whether authentication is on: treat that as security configuration.
 - Pushing a version tag is a release: do it only once tests and CI pass.
 - The workflows in `.github/workflows/` with `workflow_call` are used by every component through the moving tag `v0`: move it at each release, see `docs/workflows.md`.

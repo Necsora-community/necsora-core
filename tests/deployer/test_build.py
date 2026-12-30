@@ -1,4 +1,4 @@
-from necsora_deployer.compose import find_build
+from necsora_core.deployer.compose import find_build
 
 
 def test_build_section_of_the_component_compose(tmp_path):

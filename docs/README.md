@@ -22,6 +22,7 @@ An application is itself a manifest (`application.yaml`) that lists its componen
 | [`05-component-repo-layout.md`](05-component-repo-layout.md) | Standard layout of a component repository and compliance checklist |
 | [`06-development-standards.md`](06-development-standards.md) | How code is written, verified and released, by people and agents |
 | [`workflows.md`](workflows.md) | Reusable GitHub Actions workflows: CI of a component, deployment report |
+| [`deployer.md`](deployer.md) | `necsora-deploy`: from `application.yaml` to the deployment files |
 | [`schemas/`](../schemas/) | JSON Schemas for manifests and events |
 | [`examples/`](../examples/) | Example manifests (components and an application) |
 | [`src/necsora_core/conventions/`](../src/necsora_core/conventions/) | Validation rules (`necsora_core.conventions`, `necsora-validate` CLI) |
@@ -32,14 +33,14 @@ An application is itself a manifest (`application.yaml`) that lists its componen
 |---|---|
 | A component | [`component-template`](https://github.com/Necsora-community/component-template) |
 | An application | [`application-template`](https://github.com/Necsora-community/application-template) |
-| The deployment files of an application | [`necsora-deployer`](https://github.com/Necsora-community/necsora-deployer) |
+| The deployment files of an application | [`necsora-deploy`](deployer.md) |
 
 ## Validating a manifest
 
 The rules are part of `necsora-core`, used by the CLI, by CI and by the catalog service, so every tool applies the same checks.
 
 ```bash
-pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.10.0"
+pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.11.0"
 necsora-validate examples/components/notifications/component.yaml --check-files
 necsora-validate examples/applications/association-manager.yaml \
     --components examples/components
