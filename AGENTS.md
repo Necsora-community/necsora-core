@@ -1,6 +1,6 @@
 # Instructions for agents
 
-These rules are binding. The full text is in the [Necsora development standards](https://github.com/Necsora-community/necsora-conventions/blob/main/docs/06-development-standards.md); the behaviour of components is in the [technical conventions](https://github.com/Necsora-community/necsora-conventions/blob/main/docs/03-technical-conventions.md).
+These rules are binding. The full text is in the [Necsora development standards](https://github.com/Necsora-community/necsora-core/blob/main/docs/06-development-standards.md); the behaviour of components is in the [technical conventions](https://github.com/Necsora-community/necsora-core/blob/main/docs/03-technical-conventions.md).
 
 ## Commands
 
@@ -46,5 +46,5 @@ Changes to authentication, permissions, tenant isolation, destructive migrations
 
 Reads an `application.yaml`, validates it and generates the deployment files. See `README.md`.
 
-- The format it reads is defined in `necsora-conventions` (`docs/04-composition.md`).
+- The format it reads is defined in `necsora-core` (`docs/04-composition.md`).
 - What it generates decides whether authentication is on: treat that as security configuration.
