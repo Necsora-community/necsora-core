@@ -1,0 +1,70 @@
+apiVersion: necsora.com/v0
+kind: Component
+metadata:
+  name: agent-runner
+  version: 0.1.0
+  description: Runs agents and agentic processes defined in YAML, with run history and human approvals
+  license: AGPL-3.0-only
+  repository: https://github.com/necsora/agent-runner
+  tags: [agents, llm, workflow, mcp]
+  maturity: experimental
+
+runtime:
+  image: ghcr.io/necsora/agent-runner:0.1.0
+  port: 8080
+
+provides:
+  api:
+    openapi: ./api/openapi.yaml
+    basePath: /v1
+  events:
+    - type: com.necsora.agent-runner.run.started
+    - type: com.necsora.agent-runner.run.completed
+    - type: com.necsora.agent-runner.run.failed
+    - type: com.necsora.agent-runner.approval.requested
+  mcp:
+    enabled: true
+
+requires:
+  resources:
+    - name: db
+      type: postgres
+    - name: bus
+      type: broker
+    - name: model
+      type: llm
+  components:
+    - name: identity
+      version: ^0.1
+
+config:
+  - name: AGENT_RUNNER_MAX_CONCURRENT_RUNS
+    description: Maximum number of concurrent runs per tenant
+    default: 5
+  - name: AGENT_RUNNER_DEFAULT_MODEL
+    description: LLM used when a process does not specify one
+    required: true
+
+security:
+  auth: oidc
+  scopes:
+    - agent-runner:run
+    - agent-runner:approve
+    - agent-runner:read
+  tenancy: multi
+
+cost:
+  model: usage
+  currency: EUR
+  unit: run
+  price: 0.02
+  freeQuota: 100
+  maxMonthlyCost: 500
+  notes: LLM tokens are billed by the model provider, not included in the price per run
+
+agent:
+  summary: >
+    Use this component to run an agentic process (a sequence of steps
+    using LLMs and MCP tools) with tracing and human approval checkpoints.
+  examples:
+    - "Run the 'member-onboarding' process for the new member"

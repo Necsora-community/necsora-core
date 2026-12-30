@@ -1,0 +1,63 @@
+apiVersion: necsora.com/v0
+kind: Component
+metadata:
+  name: identity
+  version: 0.1.0
+  description: Users, organizations, roles and agent clients management, with OIDC
+  license: AGPL-3.0-only
+  repository: https://github.com/necsora/identity
+  tags: [auth, oidc, users, organizations]
+  maturity: experimental
+
+runtime:
+  image: ghcr.io/necsora/identity:0.1.0
+  port: 8080
+
+provides:
+  api:
+    openapi: ./api/openapi.yaml
+    basePath: /v1
+  events:
+    - type: com.necsora.identity.user.created
+      schema: ./events/user.created.json
+    - type: com.necsora.identity.user.deactivated
+      schema: ./events/user.deactivated.json
+    - type: com.necsora.identity.organization.created
+      schema: ./events/organization.created.json
+  mcp:
+    enabled: true
+
+requires:
+  resources:
+    - name: db
+      type: postgres
+    - name: bus
+      type: broker
+
+config:
+  - name: IDENTITY_ISSUER_URL
+    description: Public URL of the OIDC issuer
+    required: true
+  - name: IDENTITY_SIGNING_KEY
+    description: Private key used to sign tokens
+    required: true
+    secret: true
+  - name: IDENTITY_UPSTREAM_PROVIDER
+    description: External provider to federate (e.g. supabase, google); empty for local login
+    required: false
+
+security:
+  auth: oidc
+  scopes:
+    - identity:read
+    - identity:admin
+  tenancy: multi
+
+agent:
+  summary: >
+    Use this component when an application has users, organizations or
+    agents that need to authenticate. It issues the tokens that every
+    other component validates.
+  examples:
+    - "Create an organization and invite three users as administrators"
+    - "Register an agent as a client with the notifications:send scope"

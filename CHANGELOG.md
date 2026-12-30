@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-30
+
+### Added
+- The former `necsora-conventions` repository: specification (`docs/`), schemas, examples, the validator as `necsora_core.conventions` and the `necsora-validate` command. New dependencies: `pyyaml`, `jsonschema`
+
+### Upgrade
+Replace the `necsora-conventions` dependency with `necsora-core` 0.9.0 and import from `necsora_core.conventions` instead of `necsora_conventions`. The command and its arguments do not change.
+
 ## [0.8.1] - 2026-12-27
 
 ### Fixed

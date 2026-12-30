@@ -10,7 +10,7 @@
 [![Gurubase](https://img.shields.io/badge/Gurubase-Ask%20Copier%20Guru-006BFF)](https://gurubase.io/g/copier)
 # ![Necsora](https://pbs.twimg.com/profile_images/2121696323283910656/AOvYIPN2_normal.jpg)Necsora Core
 
-Shared runtime for [Necsora](https://necsora.com) components. One call gives a FastAPI app that follows the [Necsora conventions](https://github.com/necsora-community/necsora-conventions):
+Shared runtime for [Necsora](https://necsora.com) components. One call gives a FastAPI app that follows the [Necsora conventions](docs/README.md):
 
 - **Structured JSON logs** with `correlationId`, `customerId`, `tenantId`, `traceId`
 - **`X-Correlation-Id`** read, generated when missing, and returned in every response
@@ -25,6 +25,15 @@ Shared runtime for [Necsora](https://necsora.com) components. One call gives a F
 - **Test helpers**: a local issuer that signs tokens, so tests need no external identity provider
 
 Components are normally generated from [`component-template`](https://github.com/necsora-community/component-template), which already uses this library.
+
+## Conventions
+
+The rules that let components be composed into applications live here too: the [specification](docs/README.md), the [schemas](schemas/) and the [examples](examples/). The package checks them:
+
+```bash
+necsora-validate component.yaml --check-files
+necsora-validate application.yaml --components manifests
+```
 
 ## Install
 

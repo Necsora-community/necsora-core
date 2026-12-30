@@ -1,0 +1,44 @@
+apiVersion: necsora.com/v0
+kind: Component
+metadata:
+  name: members
+  version: 0.1.0
+  description: Member registry, memberships and membership fees
+  license: AGPL-3.0-only
+  tags: [associations, members, fees]
+  maturity: experimental
+
+runtime:
+  image: ghcr.io/necsora/members:0.1.0
+  port: 8080
+
+provides:
+  api:
+    openapi: ./api/openapi.yaml
+  events:
+    - type: com.necsora.members.member.joined
+    - type: com.necsora.members.fee.overdue
+  mcp:
+    enabled: true
+
+consumes:
+  events:
+    - type: com.necsora.identity.user.created
+      required: true
+
+requires:
+  resources:
+    - name: db
+      type: postgres
+    - name: bus
+      type: broker
+  components:
+    - name: identity
+      version: ^0.1
+
+security:
+  auth: oidc
+  scopes:
+    - members:read
+    - members:write
+  tenancy: multi

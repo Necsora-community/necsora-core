@@ -1,0 +1,52 @@
+apiVersion: necsora.com/v0
+kind: Application
+metadata:
+  name: association-manager
+  version: 0.1.0
+  description: Membership, fees and communications management for a non-profit association, with agentic processes
+
+resources:
+  - name: db
+    type: postgres
+    provider: supabase
+  - name: bus
+    type: broker
+    provider: nats
+  - name: mail
+    type: smtp
+    provider: zoho
+  - name: model
+    type: llm
+    provider: anthropic
+
+components:
+  - name: identity
+    version: ^0.1
+    config:
+      IDENTITY_ISSUER_URL: https://api.example.org/auth
+    secretRef:
+      - IDENTITY_SIGNING_KEY
+
+  - name: notifications
+    version: ^0.1
+    config:
+      NOTIFICATIONS_DEFAULT_SENDER: info@example.org
+
+  - name: agent-runner
+    version: ^0.1
+    config:
+      AGENT_RUNNER_DEFAULT_MODEL: claude-sonnet-5-5
+
+  - name: members
+    source: ../components/members
+
+gateway:
+  host: api.example.org
+  routes:
+    - component: identity
+      path: /auth
+      public: true
+    - component: members
+      path: /members
+    - component: agent-runner
+      path: /agents

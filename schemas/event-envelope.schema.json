@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://necsora.com/schemas/v0/event-envelope.schema.json",
+  "title": "Necsora event envelope (CloudEvents 1.0, structured JSON)",
+  "type": "object",
+  "required": ["specversion", "id", "source", "type", "time", "datacontenttype", "correlationid", "data"],
+  "properties": {
+    "specversion": { "const": "1.0" },
+    "id": { "type": "string", "minLength": 1, "description": "ULID" },
+    "source": { "type": "string", "pattern": "^/[a-z][a-z0-9-]*$" },
+    "type": { "$ref": "component.schema.json#/$defs/eventType" },
+    "subject": { "type": "string", "description": "Id of the entity the event refers to" },
+    "time": { "type": "string", "format": "date-time" },
+    "datacontenttype": { "const": "application/json" },
+    "dataschema": { "type": "string", "format": "uri" },
+    "customerid": { "type": "string", "description": "Customer tenant (the tid claim)" },
+    "tenantid": { "type": "string", "description": "Application tenant" },
+    "correlationid": { "type": "string" },
+    "traceparent": { "type": "string", "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$" },
+    "data": { "type": "object" }
+  }
+}
