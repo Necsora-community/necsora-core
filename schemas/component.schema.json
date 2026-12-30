@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://necsora.com/schemas/v0/component.schema.json",
+  "title": "Necsora component manifest",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": { "const": "necsora.com/v0" },
+    "kind": { "const": "Component" },
+    "metadata": {
+      "type": "object",
+      "required": ["name", "version", "description", "license"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "version": { "$ref": "#/$defs/semver" },
+        "description": { "type": "string", "minLength": 10, "maxLength": 200 },
+        "license": { "type": "string" },
+        "repository": { "type": "string", "format": "uri" },
+        "maintainers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "email": { "type": "string", "format": "email" }
+            }
+          }
+        },
+        "tags": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "maturity": { "enum": ["experimental", "beta", "stable", "deprecated"], "default": "experimental" }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "required": ["image", "port"],
+      "additionalProperties": false,
+      "properties": {
+        "image": { "type": "string" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "health": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "liveness": { "type": "string", "default": "/health" },
+            "readiness": { "type": "string", "default": "/ready" }
+          }
+        }
+      }
+    },
+    "provides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api": {
+          "type": "object",
+          "required": ["openapi"],
+          "additionalProperties": false,
+          "properties": {
+            "openapi": { "type": "string" },
+            "basePath": { "type": "string", "pattern": "^/v[0-9]+$", "default": "/v1" }
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "$ref": "#/$defs/eventType" },
+              "schema": { "type": "string" },
+              "description": { "type": "string" }
+            }
+          }
+        },
+        "mcp": {
+          "type": "object",
+          "required": ["enabled"],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "path": { "type": "string", "default": "/mcp" }
+          }
+        },
+        "library": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["language", "package"],
+            "additionalProperties": false,
+            "properties": {
+              "language": { "enum": ["python", "typescript", "go", "java", "rust"] },
+              "package": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "consumes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "$ref": "#/$defs/eventType" },
+              "required": { "type": "boolean", "default": false }
+            }
+          }
+        },
+        "apis": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/componentRef" }
+        }
+      }
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "type"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+              "type": { "$ref": "#/$defs/resourceType" }
+            }
+          }
+        },
+        "components": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/componentRef" }
+        }
+      }
+    },
+    "config": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+          "description": { "type": "string" },
+          "required": { "type": "boolean", "default": false },
+          "secret": { "type": "boolean", "default": false },
+          "default": { "type": ["string", "number", "boolean"] }
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "auth": { "enum": ["oidc", "api-key", "none"], "default": "oidc" },
+        "scopes": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$" }
+        },
+        "tenancy": {
+          "enum": ["single", "multi"],
+          "default": "single",
+          "description": "multi: data is kept per application tenant, under /v1/tenants/{tenantId}/..., keyed by the tid claim and that tenantId"
+        }
+      }
+    },
+    "cost": {
+      "type": "object",
+      "description": "Cost policy of using the component, as its author declares it",
+      "required": ["model"],
+      "additionalProperties": false,
+      "properties": {
+        "model": { "enum": ["free", "flat", "usage"] },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217 code" },
+        "price": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1, "description": "What `price` is charged per, e.g. request" },
+        "period": { "enum": ["month", "year"], "description": "Billing period of a flat price" },
+        "freeQuota": { "type": "integer", "minimum": 0, "description": "Units per month at no charge" },
+        "maxMonthlyCost": { "type": "number", "minimum": 0, "description": "Spending cap per month, in `currency`" },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "model": { "const": "usage" } } },
+          "then": { "required": ["currency", "price", "unit"] }
+        },
+        {
+          "if": { "properties": { "model": { "const": "flat" } } },
+          "then": { "required": ["currency", "price", "period"] }
+        },
+        {
+          "if": { "properties": { "model": { "const": "free" } } },
+          "then": { "not": { "anyOf": [{ "required": ["price"] }, { "required": ["freeQuota"] }] } }
+        }
+      ]
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string" },
+        "examples": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "maxLength": 40 },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+    },
+    "versionRange": {
+      "type": "string",
+      "description": "npm/cargo-style range: ^1.2, ~0.3.1, >=1.0.0 <2.0.0, 1.2.3",
+      "minLength": 1
+    },
+    "eventType": {
+      "type": "string",
+      "pattern": "^com\\.necsora\\.[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*(\\.v[0-9]+)?$"
+    },
+    "resourceType": { "enum": ["postgres", "redis", "object-storage", "broker", "smtp", "llm"] },
+    "componentRef": {
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "version": { "$ref": "#/$defs/versionRange" }
+      }
+    }
+  }
+}

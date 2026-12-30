@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://necsora.com/schemas/v0/application.schema.json",
+  "title": "Necsora application manifest",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "components"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": { "const": "necsora.com/v0" },
+    "kind": { "const": "Application" },
+    "metadata": {
+      "type": "object",
+      "required": ["name", "version", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "component.schema.json#/$defs/name" },
+        "version": { "$ref": "component.schema.json#/$defs/semver" },
+        "description": { "type": "string" }
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "type": { "$ref": "component.schema.json#/$defs/resourceType" },
+          "provider": {
+            "type": "string",
+            "description": "E.g. local, supabase, railway, neon, upstash, nats, s3, cloudflare-r2"
+          }
+        }
+      }
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "$ref": "component.schema.json#/$defs/name" },
+          "version": { "$ref": "component.schema.json#/$defs/versionRange" },
+          "source": {
+            "type": "string",
+            "description": "Local path or git URL; if absent, the component is looked up in the catalog"
+          },
+          "replicas": { "type": "integer", "minimum": 1, "default": 1 },
+          "bindings": {
+            "type": "object",
+            "description": "Resource name in the component -> resource name in the application",
+            "additionalProperties": { "type": "string" }
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": { "type": ["string", "number", "boolean"] }
+          },
+          "secretRef": {
+            "type": "array",
+            "description": "Variables read from the secret manager at deploy time",
+            "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" }
+          }
+        },
+        "oneOf": [
+          { "required": ["version"] },
+          { "required": ["source"] }
+        ]
+      }
+    },
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": { "type": "string" },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "path"],
+            "additionalProperties": false,
+            "properties": {
+              "component": { "$ref": "component.schema.json#/$defs/name" },
+              "path": { "type": "string", "pattern": "^/[a-z0-9/-]*$" },
+              "public": {
+                "type": "boolean",
+                "default": false,
+                "description": "If true, the gateway does not require a token"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

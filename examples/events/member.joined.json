@@ -1,0 +1,19 @@
+{
+  "specversion": "1.0",
+  "id": "01JEZ7K3M8Q4T9V2X5B6N1C0DA",
+  "source": "/members",
+  "type": "com.necsora.members.member.joined",
+  "subject": "mbr_01JEZ7K2Y0P3R6S8T1U4W7X9ZB",
+  "time": "2026-12-03T08:15:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "https://necsora.com/schemas/members/member.joined.v1.json",
+  "tenantid": "org_01JEZ6ZQ4H8J2K5M7N9P1R3S5T",
+  "correlationid": "01JEZ7K2W9N2Q5S7U0X3Z6B8D1",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "data": {
+    "memberId": "mbr_01JEZ7K2Y0P3R6S8T1U4W7X9ZB",
+    "userId": "usr_01JEZ7JZ8V1X4Z7B0D3F6H9K2M",
+    "membershipType": "regular",
+    "joinedAt": "2026-12-03"
+  }
+}
