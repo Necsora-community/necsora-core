@@ -1,5 +1,5 @@
 """Version ranges of module dependencies, as in ``component.yaml``: ``1.2.3``, ``^1.2``,
-``~0.3.1``, ``>=1.0.0 <2.0.0``. Same rules as ``necsora-conventions``."""
+``~0.3.1``, ``>=1.0.0 <2.0.0``. Same rules as ``necsora_core.conventions``."""
 
 import re
 

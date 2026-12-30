@@ -21,7 +21,7 @@ from pathlib import Path
 
 import yaml
 
-from necsora_conventions.rules import validate_document
+from necsora_core.conventions.rules import validate_document
 
 
 def load_catalog(directory: Path | None) -> dict[str, dict]:

@@ -1,6 +1,6 @@
 """Necsora conventions: schemas and validation rules for components, applications and events."""
 
-from necsora_conventions.rules import (
+from necsora_core.conventions.rules import (
     best_version,
     check_application,
     check_component,
@@ -15,8 +15,6 @@ from necsora_conventions.rules import (
     validate_document,
     version_key,
 )
-
-__version__ = "0.6.0"
 
 __all__ = [
     "best_version",

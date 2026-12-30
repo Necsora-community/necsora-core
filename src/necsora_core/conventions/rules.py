@@ -1,6 +1,6 @@
 """Validation rules of the Necsora conventions (schemas + naming and composition rules).
 
-Used by the CLI (`necsora-validate`, `tools/validate.py`), by CI and by the catalog.
+Used by the CLI (`necsora-validate`), by CI and by the catalog.
 """
 
 from __future__ import annotations
@@ -18,10 +18,10 @@ from referencing import Registry, Resource
 
 def _schema_dir() -> Path:
     """Schemas ship inside the package; in a source checkout they live in <repo>/schemas."""
-    packaged = Path(str(_resources.files("necsora_conventions") / "schemas"))
+    packaged = Path(str(_resources.files("necsora_core.conventions") / "schemas"))
     if packaged.is_dir():
         return packaged
-    return Path(__file__).resolve().parents[2] / "schemas"
+    return Path(__file__).resolve().parents[3] / "schemas"
 
 
 SCHEMAS = _schema_dir()

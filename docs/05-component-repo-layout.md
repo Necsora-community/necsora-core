@@ -32,7 +32,7 @@ The `component-template` repository generates this structure, already compliant.
 
 A component complies with spec `v0` if:
 
-- [ ] `component.yaml` is valid (`tools/validate.py`)
+- [ ] `component.yaml` is valid (`necsora-validate`)
 - [ ] `docker compose up` starts the component and its resources with no manual steps
 - [ ] the README contains: a one-sentence description, a quickstart, an example API call, the list of events
 - [ ] `/health`, `/ready` and `/version` respond

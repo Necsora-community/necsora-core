@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from necsora_conventions import (
+from necsora_core.conventions import (
     best_version,
     check_application,
     check_component,
@@ -12,8 +12,8 @@ from necsora_conventions import (
     normalize_tag,
     satisfies,
 )
-from necsora_conventions.cli import main
-from necsora_conventions.rules import TENANT_ID_PATTERN
+from necsora_core.conventions.cli import main
+from necsora_core.conventions.rules import TENANT_ID_PATTERN
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"

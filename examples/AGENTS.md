@@ -2,7 +2,7 @@
 
 <!-- Model file: copy it to the root of a repository, adjust the commands and add the project's own notes. -->
 
-These rules are binding. The full text is in the [Necsora development standards](https://github.com/Necsora-community/necsora-conventions/blob/main/docs/06-development-standards.md); the behaviour of components is in the [technical conventions](https://github.com/Necsora-community/necsora-conventions/blob/main/docs/03-technical-conventions.md).
+These rules are binding. The full text is in the [Necsora development standards](https://github.com/Necsora-community/necsora-core/blob/main/docs/06-development-standards.md); the behaviour of components is in the [technical conventions](https://github.com/Necsora-community/necsora-core/blob/main/docs/03-technical-conventions.md).
 
 ## Commands
 

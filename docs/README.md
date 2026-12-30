@@ -1,7 +1,5 @@
 # Necsora Conventions
 
-> Status: **draft v0** — anything may still change. `0.x` versions make no compatibility guarantees.
-
 This repository defines the shared rules that allow Necsora components to be **composed** into applications, by people and by agents alike.
 
 A component is a reusable building block (identity, notifications, agent execution, …) that:
@@ -17,16 +15,15 @@ An application is itself a manifest (`application.yaml`) that lists its componen
 
 | Path | What it contains |
 |---|---|
-| [`docs/01-principles.md`](docs/01-principles.md) | Guiding principles and glossary |
-| [`docs/02-component-manifest.md`](docs/02-component-manifest.md) | `component.yaml` specification |
-| [`docs/03-technical-conventions.md`](docs/03-technical-conventions.md) | APIs, events, identity, config, observability, versioning |
-| [`docs/04-composition.md`](docs/04-composition.md) | `application.yaml` specification and how an app is composed |
-| [`docs/05-component-repo-layout.md`](docs/05-component-repo-layout.md) | Standard layout of a component repository and compliance checklist |
-| [`docs/06-development-standards.md`](docs/06-development-standards.md) | How code is written, verified and released, by people and agents |
-| [`schemas/`](schemas/) | JSON Schemas for manifests and events |
-| [`examples/`](examples/) | Example manifests (components and an application) |
-| [`src/necsora_conventions/`](src/necsora_conventions/) | Validation rules as a Python package (`necsora-validate` CLI) |
-| [`tools/validate.py`](tools/validate.py) | Validator usable from a source checkout |
+| [`01-principles.md`](01-principles.md) | Guiding principles and glossary |
+| [`02-component-manifest.md`](02-component-manifest.md) | `component.yaml` specification |
+| [`03-technical-conventions.md`](03-technical-conventions.md) | APIs, events, identity, config, observability, versioning |
+| [`04-composition.md`](04-composition.md) | `application.yaml` specification and how an app is composed |
+| [`05-component-repo-layout.md`](05-component-repo-layout.md) | Standard layout of a component repository and compliance checklist |
+| [`06-development-standards.md`](06-development-standards.md) | How code is written, verified and released, by people and agents |
+| [`schemas/`](../schemas/) | JSON Schemas for manifests and events |
+| [`examples/`](../examples/) | Example manifests (components and an application) |
+| [`src/necsora_core/conventions/`](../src/necsora_core/conventions/) | Validation rules (`necsora_core.conventions`, `necsora-validate` CLI) |
 
 ## Starting a project
 
@@ -38,21 +35,19 @@ An application is itself a manifest (`application.yaml`) that lists its componen
 
 ## Validating a manifest
 
-The rules are packaged as `necsora-conventions`, used by the CLI, by CI and by the catalog service, so every tool applies the same checks.
+The rules are part of `necsora-core`, used by the CLI, by CI and by the catalog service, so every tool applies the same checks.
 
 ```bash
-pip install "necsora-conventions @ git+https://github.com/Necsora-community/necsora-conventions@v0.6.0"
+pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.9.0"
 necsora-validate examples/components/notifications/component.yaml --check-files
 necsora-validate examples/applications/association-manager.yaml \
     --components examples/components
 ```
 
-From a source checkout without installing: `python tools/validate.py ...` (requires `pyyaml` and `jsonschema`).
-
 In Python:
 
 ```python
-from necsora_conventions import check_component, check_application, best_version
+from necsora_core.conventions import check_component, check_application, best_version
 
 errors = check_component(manifest, check_files=True, file_exists=lambda ref: ref in repo_files)
 ```
@@ -61,7 +56,7 @@ The validator checks the schema and, for applications, that referenced component
 
 ## License
 
-This repository is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`), with an additional attribution requirement under Section 7(b): see [`NOTICE`](NOTICE). The Necsora name and logo are not covered by the license.
+This repository is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`), with an additional attribution requirement under Section 7(b): see [`NOTICE`](../NOTICE). The Necsora name and logo are not covered by the license.
 
 ## Contributing
 
