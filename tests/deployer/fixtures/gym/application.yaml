@@ -1,0 +1,32 @@
+apiVersion: necsora.com/v0
+kind: Application
+metadata:
+  name: palestre
+  version: 0.1.0
+  description: Gym management with sign-up and booking confirmation emails
+resources:
+  - name: db
+    type: postgres
+  - name: bus
+    type: broker
+  - name: mail
+    type: smtp
+components:
+  - name: identity
+    version: ^0.1
+    config:
+      IDENTITY_ISSUER_URL: http://localhost:8080
+    secretRef: [IDENTITY_SIGNING_KEY]
+  - name: notifications
+    version: ^0.1
+    config:
+      NOTIFICATIONS_DEFAULT_SENDER: info@palestre.example
+  - name: gym-manager
+    source: ./gym-manager
+gateway:
+  routes:
+    - component: identity
+      path: /auth
+      public: true
+    - component: gym-manager
+      path: /gym
