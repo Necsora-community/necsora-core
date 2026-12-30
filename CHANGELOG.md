@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-30
+
+### Removed
+- `kind: Application`: `necsora-validate` and `necsora-deploy` take components only
+- `necsora-deploy --frontend`: each component serves its own
+
+### Upgrade
+Turn `application.yaml` into the `component.yaml` of the component with your logic: its `components` become `requires.components`, its `resources` `requires.resources`. `check_application` is still there for programs that call it.
+
 ## [0.12.0] - 2026-12-30
 
 ### Added

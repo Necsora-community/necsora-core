@@ -11,6 +11,7 @@ from necsora_core.deployer.catalog import CatalogClient, CatalogError
 from necsora_core.deployer.cli import main
 
 GYM = Path(__file__).parent / "fixtures" / "gym"
+ROOT = GYM / "gym-manager" / "component.yaml"
 
 
 def _manifest(name: str) -> dict:
@@ -91,7 +92,7 @@ def test_unreachable_catalog_is_an_error():
 
 def test_cli_reads_manifests_from_the_catalog(catalog, tmp_path):
     url, fake = catalog
-    code = main([str(GYM / "application.yaml"), "--catalog", url, "-o", str(tmp_path)])
+    code = main([str(ROOT), "--catalog", url, "-o", str(tmp_path)])
     assert code == 0
     services = yaml.safe_load((tmp_path / "docker-compose.yaml").read_text())["services"]
     assert "notifications" in services and "gym-manager" in services
@@ -104,7 +105,7 @@ def test_folder_is_used_before_the_catalog(catalog, tmp_path):
     url, fake = catalog
     code = main(
         [
-            str(GYM / "application.yaml"),
+            str(ROOT),
             "--components",
             str(GYM / "components"),
             "--catalog",
@@ -118,6 +119,6 @@ def test_folder_is_used_before_the_catalog(catalog, tmp_path):
 
 
 def test_missing_components_without_a_catalog_say_so(tmp_path, capsys):
-    code = main([str(GYM / "application.yaml"), "-o", str(tmp_path)])
+    code = main([str(ROOT), "-o", str(tmp_path)])
     assert code == 1
     assert "no --catalog given" in capsys.readouterr().err

@@ -143,7 +143,6 @@ def build_gateway(
     manifests: Mapping[str, Mapping[str, Any]],
     *,
     target: str = "local",
-    frontend: bool = False,
 ) -> str | None:
     """The Caddyfile that exposes the routed components under their paths, or None when the
     application has no routes. The path prefix is removed before the request is forwarded.
@@ -185,21 +184,11 @@ def build_gateway(
             # the pages have relative addresses: the path must end with a slash
             lines.append(f"\tredir {path} {path}/")
         lines += [f"\t{matcher} {{", f"\t\treverse_proxy {name}:{port}", "\t}"]
-    if frontend:
-        lines += [
-            "\thandle {",
-            "\t\troot * /srv/www",
-            "\t\ttry_files {path} /index.html",
-            "\t\tfile_server",
-            "\t}",
-        ]
     lines.append("}")
     return "\n".join(lines) + "\n"
 
 
-def _gateway_service(
-    components: list[str], target: str, host: str | None, frontend: Path | None
-) -> dict[str, Any]:
+def _gateway_service(components: list[str], target: str, host: str | None) -> dict[str, Any]:
     service: dict[str, Any] = {
         "image": "caddy:2-alpine",
         "volumes": ["./Caddyfile:/etc/caddy/Caddyfile:ro"],
@@ -213,8 +202,6 @@ def _gateway_service(
         service["volumes"] += ["gateway-data:/data", "gateway-config:/config"]
     else:
         service["ports"] = [f"${{GATEWAY_PORT:-{GATEWAY_PORT}}}:80"]
-    if frontend is not None:
-        service["volumes"].append(f"{frontend.resolve()}:/srv/www:ro")
     return service
 
 
@@ -225,7 +212,6 @@ def build_compose(
     *,
     target: str = "local",
     auth: str = "none",
-    frontend: Path | None = None,
 ) -> dict[str, Any]:
     """The docker-compose document for ``application``.
 
@@ -247,8 +233,6 @@ def build_compose(
     if target == "production":
         _production(resources, app_resources)
     routed = [r["component"] for r in application.get("gateway", {}).get("routes", [])]
-    if frontend is not None and not routed:
-        raise UnsupportedError("--frontend needs gateway routes")
     if "gateway" in app_resources or any(e["name"] == "gateway" for e in application["components"]):
         raise UnsupportedError("the name 'gateway' is reserved")
 
@@ -306,7 +290,7 @@ def build_compose(
     volumes = {r["volume"]: {} for r in resources.values() if r["volume"] and r["service"]}
     if routed:
         host = application.get("gateway", {}).get("host")
-        services["gateway"] = _gateway_service(routed, target, host, frontend)
+        services["gateway"] = _gateway_service(routed, target, host)
         if target == "production":
             services["gateway"]["restart"] = "unless-stopped"
             volumes |= {"gateway-data": {}, "gateway-config": {}}

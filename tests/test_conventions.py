@@ -11,6 +11,7 @@ from necsora_core.conventions import (
     is_valid_range,
     normalize_tag,
     satisfies,
+    validate_document,
 )
 from necsora_core.conventions.cli import main
 from necsora_core.conventions.rules import TENANT_ID_PATTERN
@@ -26,7 +27,6 @@ def manifest(name: str) -> dict:
 def test_examples_pass_the_cli():
     files = [str(p) for p in EXAMPLES.glob("components/*/component.yaml")]
     files += [str(p) for p in EXAMPLES.glob("events/*.json")]
-    files += [str(p) for p in EXAMPLES.glob("applications/*.yaml")]
     assert main([*files, "--components", str(EXAMPLES / "components")]) == 0
 
 
@@ -44,7 +44,7 @@ def test_naming_rules():
 
 
 def test_local_sources_need_a_base():
-    app = yaml.safe_load((EXAMPLES / "applications" / "association-manager.yaml").read_text())
+    app = yaml.safe_load((Path(__file__).parent / "fixtures" / "composition.yaml").read_text())
     catalog = {n: manifest(n) for n in ("identity", "notifications", "agent-runner")}
     errors = check_application(app, None, catalog)
     assert any("local source" in e for e in errors)
@@ -201,3 +201,8 @@ def test_multi_tenant_manifest_checks_its_openapi_file(tmp_path):
     assert errors and "must be under /vN/tenants/{tenantId}/" in errors[0]
     doc["security"]["tenancy"] = "single"
     assert check_component(doc, tmp_path, check_files=True) == []
+
+
+def test_an_application_manifest_is_refused():
+    kind, errors = validate_document({"kind": "Application"})
+    assert kind == "Application" and "component.yaml" in errors[0]

@@ -32,12 +32,11 @@ The rules that let components be composed into applications live here too: the [
 
 ```bash
 necsora-validate component.yaml --check-files
-necsora-validate application.yaml --components manifests
 ```
 
 ## Deployer
 
-`necsora-deploy` turns an `application.yaml` into the deployment files: see [docs/deployer.md](docs/deployer.md).
+`necsora-deploy` turns a `component.yaml`, with what it requires, into the deployment files: see [docs/deployer.md](docs/deployer.md).
 
 ## Shared workflows
 

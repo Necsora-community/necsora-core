@@ -9,7 +9,7 @@ A component is a reusable building block (identity, notifications, agent executi
 - follows the **conventions** for APIs, events, identity, configuration and observability;
 - can be exposed as a service, as a library and as an **MCP server**.
 
-An application is itself a manifest (`application.yaml`) that lists its components and how they are wired together.
+A component that requires others is deployed with them: what one would call an application is a component.
 
 ## Contents
 
@@ -18,14 +18,14 @@ An application is itself a manifest (`application.yaml`) that lists its componen
 | [`01-principles.md`](01-principles.md) | Guiding principles and glossary |
 | [`02-component-manifest.md`](02-component-manifest.md) | `component.yaml` specification |
 | [`03-technical-conventions.md`](03-technical-conventions.md) | APIs, events, identity, config, observability, versioning |
-| [`04-composition.md`](04-composition.md) | `application.yaml` specification and how an app is composed |
+| [`04-composition.md`](04-composition.md) | How a component is deployed with what it requires |
 | [`05-component-repo-layout.md`](05-component-repo-layout.md) | Standard layout of a component repository and compliance checklist |
 | [`06-development-standards.md`](06-development-standards.md) | How code is written, verified and released, by people and agents |
 | [`07-one-component.md`](07-one-component.md) | Component and application become one concept |
 | [`workflows.md`](workflows.md) | Reusable GitHub Actions workflows: CI of a component, deployment report |
-| [`deployer.md`](deployer.md) | `necsora-deploy`: from `application.yaml` to the deployment files |
+| [`deployer.md`](deployer.md) | `necsora-deploy`: from `component.yaml` to the deployment files |
 | [`schemas/`](../schemas/) | JSON Schemas for manifests and events |
-| [`examples/`](../examples/) | Example manifests (components and an application) |
+| [`examples/`](../examples/) | Example manifests (components and events) |
 | [`src/necsora_core/conventions/`](../src/necsora_core/conventions/) | Validation rules (`necsora_core.conventions`, `necsora-validate` CLI) |
 
 ## Starting a project
@@ -33,18 +33,15 @@ An application is itself a manifest (`application.yaml`) that lists its componen
 | To create | Use |
 |---|---|
 | A component | [`component-template`](https://github.com/Necsora-community/component-template) |
-| An application | [`application-template`](https://github.com/Necsora-community/application-template) |
-| The deployment files of an application | [`necsora-deploy`](deployer.md) |
+| The deployment files of a component | [`necsora-deploy`](deployer.md) |
 
 ## Validating a manifest
 
 The rules are part of `necsora-core`, used by the CLI, by CI and by the catalog service, so every tool applies the same checks.
 
 ```bash
-pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.12.0"
+pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.13.0"
 necsora-validate examples/components/notifications/component.yaml --check-files
-necsora-validate examples/applications/association-manager.yaml \
-    --components examples/components
 ```
 
 In Python:

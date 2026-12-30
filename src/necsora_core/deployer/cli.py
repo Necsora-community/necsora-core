@@ -26,10 +26,9 @@ from .composition import CompositionError, compose_component
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="necsora-deploy",
-        description="Generate a docker-compose.yaml from a component.yaml, with what it requires, "
-        "or from an application.yaml",
+        description="Generate a docker-compose.yaml from a component.yaml, with what it requires",
     )
-    parser.add_argument("application", type=Path, help="path of component.yaml or application.yaml")
+    parser.add_argument("component", type=Path, help="path of component.yaml")
     parser.add_argument(
         "--catalog",
         default=os.environ.get("NECSORA_CATALOG_URL"),
@@ -53,16 +52,19 @@ def main(argv: list[str] | None = None) -> int:
         choices=AUTH_MODES,
         help="default: none for local, oidc for production (production allows only oidc)",
     )
-    parser.add_argument(
-        "--frontend", type=Path, help="folder of a built frontend, served by the gateway"
-    )
     args = parser.parse_args(argv)
     auth = args.auth or ("oidc" if args.target == "production" else "none")
-    if args.frontend and not (args.frontend / "index.html").is_file():
-        parser.error(f"no index.html in {args.frontend}: build the frontend first")
 
-    base = args.application.resolve().parent
-    application = yaml.safe_load(args.application.read_text(encoding="utf-8"))
+    base = args.component.resolve().parent
+    root = yaml.safe_load(args.component.read_text(encoding="utf-8"))
+    if not isinstance(root, dict) or root.get("kind") != "Component":
+        parser.error(f"{args.component} is not a component.yaml (kind: Component)")
+    errors = check_component(root)
+    if errors:
+        print("component.yaml is not valid:", file=sys.stderr)
+        for error in errors:
+            print(f"  - {error}", file=sys.stderr)
+        return 1
 
     known = load_catalog(args.components)
 
@@ -74,35 +76,21 @@ def main(argv: list[str] | None = None) -> int:
             known.update(client.manifests_for(missing))
         return {e["name"]: known[e["name"]] for e in entries if e["name"] in known}
 
-    root_component = application.get("kind") == "Component"
     try:
-        if root_component:
-            errors = check_component(application)
-            if errors:
-                print("component.yaml is not valid:", file=sys.stderr)
-                for error in errors:
-                    print(f"  - {error}", file=sys.stderr)
-                return 1
-            if args.frontend:
-                parser.error("--frontend is for application.yaml: a component serves its own")
-            application, found = compose_component(application, base, published)
-            known.update(found)
-        else:
-            published([e for e in application["components"] if "source" not in e])
+        application, found = compose_component(root, base, published)
     except (CatalogError, CompositionError) as exc:
         print(f"cannot compose: {exc}", file=sys.stderr)
+        if not args.catalog:
+            print("  (no --catalog given: only --components were searched)", file=sys.stderr)
         return 1
-    missing = [e for e in application["components"] if "source" not in e and e["name"] not in known]
+    known.update(found)
 
     errors = check_application(application, base, known)
     if errors:
-        print("application.yaml is not valid:", file=sys.stderr)
+        print("the composition is not valid:", file=sys.stderr)
         for error in errors:
             print(f"  - {error}", file=sys.stderr)
-        if missing and not args.catalog:
-            print("  (no --catalog given: only --components were searched)", file=sys.stderr)
         return 1
-
     manifests = dict(known)
     sources: dict[str, Path] = {}
     for entry in application["components"]:
@@ -119,7 +107,6 @@ def main(argv: list[str] | None = None) -> int:
             sources,
             target=args.target,
             auth=auth,
-            frontend=args.frontend,
         )
     except UnsupportedError as exc:
         print(f"cannot generate: {exc}", file=sys.stderr)
@@ -131,9 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         render_env_example(application, manifests, target=args.target, auth=auth),
         encoding="utf-8",
     )
-    caddyfile = build_gateway(
-        application, manifests, target=args.target, frontend=args.frontend is not None
-    )
+    caddyfile = build_gateway(application, manifests, target=args.target)
     if caddyfile:
         (args.out / "Caddyfile").write_text(caddyfile, encoding="utf-8")
     print(f"written {args.out}/docker-compose.yaml and {args.out}/.env.example")

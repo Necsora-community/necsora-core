@@ -1,82 +1,45 @@
-# 4. Composition (`application.yaml`)
+# 4. Composition
 
-An application is described by a manifest that lists its components, resources and external exposure. The **composer** (a script, a CLI or an AI factory agent) reads the manifests and generates the deployment configuration: `docker-compose.yaml` for local development, configuration for Railway or other platforms in production, and the gateway routes.
-
-Schema: [`schemas/application.schema.json`](../schemas/application.schema.json).
+A component says in its `component.yaml` what it needs to run: resources and other components. Deploying it deploys all of that. There is no separate application manifest: what used to be an application is a component that requires others.
 
 ## Example
 
 ```yaml
-apiVersion: necsora.com/v0
-kind: Application
-metadata:
-  name: association-manager
-  version: 0.1.0
-  description: Membership, fees and events management for a non-profit association
-
-resources:
-  - name: db
-    type: postgres
-    provider: supabase
-  - name: bus
-    type: broker
-    provider: nats
-
-components:
-  - name: identity
-    version: ^0.1
-  - name: notifications
-    version: ^0.1
-    bindings:
-      db: db
-      bus: bus
-    config:
-      NOTIFICATIONS_DEFAULT_SENDER: info@example.org
-  - name: members
-    source: ./components/members   # local, app-specific component
+requires:
+  resources:
+    - name: db
+      type: postgres
+    - name: bus
+      type: broker
+  components:
+    - name: necsora-identity
+      version: ^0.18
+      config:
+        NECSORA_IDENTITY_CLERK_CUSTOMER: association
+    - name: members
+      source: ../members      # a component in a local folder
+      path: /members
 
 gateway:
   host: api.example.org
-  routes:
-    - component: identity
-      path: /auth
-    - component: members
-      path: /members
 ```
 
 ## Deploying a component
 
-`necsora-deploy component.yaml` deploys a component with everything it requires, directly or not. It needs no `application.yaml`:
+`necsora-deploy component.yaml` deploys a component with everything it requires, directly or not:
 
-- the root is built from its folder and served at `/`; the others under their `path`;
+- the root is built from its folder and served at `/`; the others under their `path` (default `/<name>`);
 - a component required more than once runs once, and every range must accept its version;
+- only the direct requirements of the root can set `config`, `secretRef`, `bindings` and `path`;
 - `resources` are the union of those the components require;
-- the variables of the root that have no default come from `.env`;
-- the rules below apply to the result.
+- the variables of the root that have no default come from `.env`.
 
-`application.yaml` is still accepted while applications move to this form.
+## Rules
 
-## Resolution rules
+1. **Components**: the manifest of each one comes from a local `source`, from a folder of manifests or from the catalog, and satisfies `version`.
+2. **Resources**: each `requires.resources` entry is wired through `bindings` (name in the component → name in the deployment), else to the resource with the same name and type, else to the only one of that type.
+3. **Configuration**: `required` variables without a default are set in `config` or provided as a secret at deploy time (`secretRef`).
+4. **Events**: for every `consumes.events` entry with `required: true`, some deployed component publishes it.
+5. **Gateway**: components with an API or a frontend are reachable under their path; the gateway lists those with a frontend in `/components.json`, which their menus link.
 
-1. **Components**: for each one the composer fetches `component.yaml` (from the catalog, a repository, or the local `source`) and checks that it satisfies `version`.
-2. **Dependencies**: every `requires.components` entry of every component must be present in the application with a compatible version.
-3. **Resources**: every `requires.resources` entry is wired through `bindings` (name in the component → name in the application). If the binding is missing, a resource with the same name and type is used; otherwise, if the application has exactly one resource of that type, that one is used.
-4. **Configuration**: `required` variables without a default must be set in `config` or provided as a secret at deploy time (`secretRef`).
-5. **Events**: for every `consumes.events` entry with `required: true`, some component in the application must publish it.
-6. **Gateway**: only components with a route in `gateway.routes` are reachable from outside; the others communicate on the internal network only.
-
-## What the composer generates
-
-| Output | Contents |
-|---|---|
-| `docker-compose.yaml` | One service per component + local resources (Postgres, NATS, OTel collector) |
-| Gateway configuration | Routes; where the gateway supports it, JWT validation and rate limiting |
-| `.env.example` | All required variables, with descriptions |
-| `deploy/<platform>/` | Configuration for the chosen platform |
-| `catalog.json` | Summary of the app's APIs, events and MCP tools, useful for agents |
-
-The composer is a separate project: this specification only defines its input format and rules.
-The reference one is [`necsora-deploy`](deployer.md),
-which generates a `docker-compose.yaml` and a Caddy gateway; there, tokens are checked by the
-components. [`application-template`](https://github.com/Necsora-community/application-template)
-creates a new application repository ready for it.
+The reference tool is [`necsora-deploy`](deployer.md), which generates a `docker-compose.yaml` and a Caddy gateway; tokens are checked by the components. [`component-template`](https://github.com/Necsora-community/component-template) creates a component ready for it.
