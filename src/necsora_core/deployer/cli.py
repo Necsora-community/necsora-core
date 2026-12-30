@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from necsora_core.conventions import check_application
+from necsora_core.conventions import check_application, check_component
 from necsora_core.conventions.rules import load_catalog
 
 from .catalog import CatalogClient, CatalogError
@@ -20,14 +20,16 @@ from .compose import (
     render_compose,
     render_env_example,
 )
+from .composition import CompositionError, compose_component
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="necsora-deploy",
-        description="Generate a docker-compose.yaml from a Necsora application.yaml",
+        description="Generate a docker-compose.yaml from a component.yaml, with what it requires, "
+        "or from an application.yaml",
     )
-    parser.add_argument("application", type=Path, help="path of application.yaml")
+    parser.add_argument("application", type=Path, help="path of component.yaml or application.yaml")
     parser.add_argument(
         "--catalog",
         default=os.environ.get("NECSORA_CATALOG_URL"),
@@ -63,14 +65,34 @@ def main(argv: list[str] | None = None) -> int:
     application = yaml.safe_load(args.application.read_text(encoding="utf-8"))
 
     known = load_catalog(args.components)
+
+    def published(entries: list[dict]) -> dict[str, dict]:
+        """Manifests of the entries that name a version: --components first, then the catalog."""
+        missing = [e for e in entries if e["name"] not in known]
+        if missing and args.catalog:
+            client = CatalogClient(args.catalog, os.environ.get("NECSORA_CATALOG_TOKEN"))
+            known.update(client.manifests_for(missing))
+        return {e["name"]: known[e["name"]] for e in entries if e["name"] in known}
+
+    root_component = application.get("kind") == "Component"
+    try:
+        if root_component:
+            errors = check_component(application)
+            if errors:
+                print("component.yaml is not valid:", file=sys.stderr)
+                for error in errors:
+                    print(f"  - {error}", file=sys.stderr)
+                return 1
+            if args.frontend:
+                parser.error("--frontend is for application.yaml: a component serves its own")
+            application, found = compose_component(application, base, published)
+            known.update(found)
+        else:
+            published([e for e in application["components"] if "source" not in e])
+    except (CatalogError, CompositionError) as exc:
+        print(f"cannot compose: {exc}", file=sys.stderr)
+        return 1
     missing = [e for e in application["components"] if "source" not in e and e["name"] not in known]
-    if missing and args.catalog:
-        client = CatalogClient(args.catalog, os.environ.get("NECSORA_CATALOG_TOKEN"))
-        try:
-            known |= client.manifests_for(missing)
-        except CatalogError as exc:
-            print(f"catalog: {exc}", file=sys.stderr)
-            return 1
 
     errors = check_application(application, base, known)
     if errors:

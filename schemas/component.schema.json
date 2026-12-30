@@ -77,6 +77,13 @@
             }
           }
         },
+        "ui": {
+          "type": "object",
+          "description": "The frontend the component serves at / from its own image",
+          "required": ["title"],
+          "additionalProperties": false,
+          "properties": { "title": { "type": "string", "minLength": 1, "maxLength": 40 } }
+        },
         "mcp": {
           "type": "object",
           "required": ["enabled"],
@@ -140,9 +147,15 @@
         },
         "components": {
           "type": "array",
-          "items": { "$ref": "#/$defs/componentRef" }
+          "items": { "$ref": "#/$defs/requiredComponent" }
         }
       }
+    },
+    "gateway": {
+      "type": "object",
+      "description": "Read only on the component being deployed",
+      "additionalProperties": false,
+      "properties": { "host": { "type": "string" } }
     },
     "config": {
       "type": "array",
@@ -230,6 +243,28 @@
       "pattern": "^com\\.necsora\\.[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*(\\.v[0-9]+)?$"
     },
     "resourceType": { "enum": ["postgres", "redis", "object-storage", "broker", "smtp", "llm"] },
+    "requiredComponent": {
+      "type": "object",
+      "description": "A component this one needs, and how it runs when this one is deployed",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "version": { "$ref": "#/$defs/versionRange" },
+        "source": { "type": "string", "description": "Local folder, instead of a published version" },
+        "path": { "type": "string", "pattern": "^/[a-z0-9/-]+$", "description": "Default: /<name>" },
+        "config": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        },
+        "secretRef": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" }
+        },
+        "bindings": { "type": "object", "additionalProperties": { "type": "string" } }
+      },
+      "oneOf": [{ "required": ["version"] }, { "required": ["source"] }]
+    },
     "componentRef": {
       "type": "object",
       "required": ["name", "version"],
