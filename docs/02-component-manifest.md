@@ -61,6 +61,7 @@ provides:
 ```
 
 - `api`: OpenAPI 3.1 contract. The gateway exposes the component under `/<name>/v<major>/…`.
+- `ui`: `{ title }`. The component serves its frontend at `/` from its own image, with relative addresses, and the gateway lists it in `/components.json` so that frontends can link each other.
 - `events`: published events. The `type` follows [the naming convention](03-technical-conventions.md#events).
 - `mcp`: if `enabled`, the component exposes an MCP server (Streamable HTTP) whose tools mirror the API operations.
 - `library`: packages for using the component in-process.
@@ -92,6 +93,8 @@ requires:
     - name: identity
       version: ^0
 ```
+
+A required component says its `version`, or a local `source`, and optionally how it runs when this component is deployed: `path` (default `/<name>`), `config`, `secretRef`, `bindings`. These are applied only by the component being deployed, the root; see [Composition](04-composition.md#deploying-a-component). `gateway: { host }`, also read only on the root, is the public host name.
 
 Allowed resource types: `postgres`, `redis`, `object-storage`, `broker`, `smtp`, `llm`.
 For each resource the component receives the standard environment variables (see [configuration](03-technical-conventions.md#configuration)).

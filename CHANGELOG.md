@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-30
+
+### Added
+- `necsora-deploy component.yaml`: a component is deployed with what it requires, without an `application.yaml`
+- Manifest: `provides.ui`, `gateway.host`, and required components with `source`, `path`, `config`, `secretRef`, `bindings`
+- The gateway publishes `/components.json` and redirects a path with a frontend to `<path>/`
+- `necsora_core.frontend.serve_frontend`: serves the frontend of a component
+
 ## [0.11.0] - 2026-12-30
 
 ### Added

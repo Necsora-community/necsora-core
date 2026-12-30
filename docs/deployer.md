@@ -8,7 +8,7 @@ The *composer* described in [Composition](04-composition.md): it reads an
 ## Usage
 
 ```bash
-pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.11.0"
+pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.12.0"
 necsora-deploy application.yaml --catalog http://localhost:8080 -o deploy
 IDENTITY_SIGNING_KEY=... docker compose -f deploy/docker-compose.yaml up
 ```

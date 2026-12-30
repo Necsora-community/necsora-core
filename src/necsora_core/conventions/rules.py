@@ -216,7 +216,7 @@ def check_component(
         *doc.get("consumes", {}).get("apis", []),
     ]
     for ref in refs:
-        if not is_valid_range(ref["version"]):
+        if "version" in ref and not is_valid_range(ref["version"]):
             errors.append(f"component '{ref['name']}': invalid version range '{ref['version']}'")
 
     resource_names = [r["name"] for r in doc.get("requires", {}).get("resources", [])]
@@ -322,6 +322,8 @@ def check_application(doc: dict, base: Path | None, catalog: Mapping[str, dict])
                     f"'{name}' requires component '{dep['name']}', "
                     "which is missing from the application"
                 )
+            elif "version" not in dep:
+                continue
             elif not is_valid_range(dep["version"]):
                 errors.append(
                     f"'{name}': invalid version range '{dep['version']}' for '{dep['name']}'"
@@ -374,7 +376,7 @@ def check_application(doc: dict, base: Path | None, catalog: Mapping[str, dict])
             errors.append(
                 f"gateway: route {route['path']} points to missing component '{route['component']}'"
             )
-        elif "api" not in resolved[route["component"]].get("provides", {}):
+        elif not {"api", "ui"} & set(resolved[route["component"]].get("provides", {})):
             errors.append(f"gateway: '{route['component']}' does not expose an API")
         if route["path"] in paths:
             errors.append(f"gateway: duplicate path {route['path']}")

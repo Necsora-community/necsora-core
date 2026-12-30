@@ -44,6 +44,18 @@ gateway:
       path: /members
 ```
 
+## Deploying a component
+
+`necsora-deploy component.yaml` deploys a component with everything it requires, directly or not. It needs no `application.yaml`:
+
+- the root is built from its folder and served at `/`; the others under their `path`;
+- a component required more than once runs once, and every range must accept its version;
+- `resources` are the union of those the components require;
+- the variables of the root that have no default come from `.env`;
+- the rules below apply to the result.
+
+`application.yaml` is still accepted while applications move to this form.
+
 ## Resolution rules
 
 1. **Components**: for each one the composer fetches `component.yaml` (from the catalog, a repository, or the local `source`) and checks that it satisfies `version`.

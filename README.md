@@ -46,9 +46,9 @@ The reusable GitHub Actions workflows of the components are in `.github/workflow
 ## Install
 
 ```bash
-pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.11.0"
+pip install "necsora-core @ git+https://github.com/necsora-community/necsora-core@v0.12.0"
 # extras: otel (tracing), nats (JetStream broker), mcp (MCP server)
-pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.11.0"
+pip install "necsora-core[otel,nats,mcp] @ git+https://github.com/necsora-community/necsora-core@v0.12.0"
 ```
 
 ## Usage
