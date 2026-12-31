@@ -37,7 +37,7 @@ A component that requires others is deployed with them: what one would call an a
 
 ## Validating a manifest
 
-The rules are part of `necsora-core`, used by the CLI, by CI and by the catalog service, so every tool applies the same checks.
+The rules are part of `necsora-core`, used by the CLI and by CI, so every tool applies the same checks.
 
 ```bash
 pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.13.0"

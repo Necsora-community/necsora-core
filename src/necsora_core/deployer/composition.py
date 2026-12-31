@@ -95,8 +95,7 @@ def compose_component(
                 below = None
             else:
                 raise CompositionError(
-                    f"component '{dependency}' {said['version']}: not found in --components "
-                    "nor in the catalog"
+                    f"component '{dependency}' {said['version']}: not found in --components"
                 )
             if dependency in direct:
                 entry |= {k: said[k] for k in RUN_FIELDS if k in said}

@@ -9,14 +9,11 @@ requires, validates the result, and generates the deployment files.
 
 ```bash
 pip install "necsora-core @ git+https://github.com/Necsora-community/necsora-core@v0.13.0"
-necsora-deploy component.yaml --catalog http://localhost:8080 -o deploy
+necsora-deploy component.yaml --components manifests -o deploy
 IDENTITY_SIGNING_KEY=... docker compose -f deploy/docker-compose.yaml up
 ```
 
-- `--catalog` (or `$NECSORA_CATALOG_URL`): the manifests of the components required with a `version` are
-  read from the catalog: `POST /v1/resolutions` picks compatible versions, then `getManifest` fetches
-  each one. If the catalog needs a token, put it in `$NECSORA_CATALOG_TOKEN`.
-- `--components`: folder with `<name>/component.yaml`, searched before the catalog (offline use, tests).
+- `--components`: folder with `<name>/component.yaml`, holding the manifests of the components required with a `version`.
 - Components with a local `source:` are read from that folder and built the way the folder says:
   the `build:` section of its own `docker-compose.yaml` (the service named like the component, or the
   only one with a `build:`), else a `Dockerfile` at its root. With neither, `runtime.image` is used.

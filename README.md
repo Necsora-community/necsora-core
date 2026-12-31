@@ -159,27 +159,6 @@ app.include_router(registry_router(registry, "gym-manager"), prefix="/v1")
 
 Every table has the primary key `id_<table>` from a sequence and records `created_by` and `updated_by`. Declare your own tables with `primary_key` and `authorship_columns` from `necsora_core.tables`.
 
-## Calling other components
-
-An agent or application holds one catalog token (`ncat_...`). To call a component it needs a token the catalog signed for that component, valid for an hour. `TokenSource` asks for it once per component, keeps it until a minute before it expires and renews it, so you do not have to:
-
-```python
-from necsora_core import TokenRequestError, TokenSource
-
-tokens = TokenSource("https://catalog.example.com", agent_token)
-
-httpx.get(
-    "https://identity.example.com/v1/tenants/fit-point/users",
-    headers=tokens.headers_for("necsora-identity"),
-)
-```
-
-- `token_for(audience, scope=None)`, `headers_for(...)` and, for async code, `await atoken_for(...)`. Ask for fewer scopes with `scope="necsora-identity:read"`.
-- It is safe to share between threads and tasks: callers that need the same token wait for one request.
-- If a component answers 401 to a token that has not expired, call `tokens.invalidate("necsora-identity")`, ask again and retry once.
-- `TokenRequestError.error` is the OAuth code: `invalid_target` (the person has not turned the component on), `invalid_grant` (the catalog token is revoked or expired), `invalid_scope`, `temporarily_unavailable` (the catalog is unreachable; tokens already held keep working until they expire).
-- The catalog is only involved when a token is obtained, never in a call to a component.
-
 ## Events
 
 ```python
