@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -10,7 +9,6 @@ import yaml
 from necsora_core.conventions import check_application, check_component
 from necsora_core.conventions.rules import load_catalog
 
-from .catalog import CatalogClient, CatalogError
 from .compose import (
     AUTH_MODES,
     TARGETS,
@@ -30,15 +28,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("component", type=Path, help="path of component.yaml")
     parser.add_argument(
-        "--catalog",
-        default=os.environ.get("NECSORA_CATALOG_URL"),
-        help="catalog URL (default: $NECSORA_CATALOG_URL); the token is read from "
-        "$NECSORA_CATALOG_TOKEN",
-    )
-    parser.add_argument(
         "--components",
         type=Path,
-        help="folder with <name>/component.yaml, used before the catalog",
+        help="folder with <name>/component.yaml of the required components",
     )
     parser.add_argument("-o", "--out", type=Path, default=Path("deploy"), help="output folder")
     parser.add_argument(
@@ -69,19 +61,13 @@ def main(argv: list[str] | None = None) -> int:
     known = load_catalog(args.components)
 
     def published(entries: list[dict]) -> dict[str, dict]:
-        """Manifests of the entries that name a version: --components first, then the catalog."""
-        missing = [e for e in entries if e["name"] not in known]
-        if missing and args.catalog:
-            client = CatalogClient(args.catalog, os.environ.get("NECSORA_CATALOG_TOKEN"))
-            known.update(client.manifests_for(missing))
+        """Manifests of the entries that name a version: found in --components."""
         return {e["name"]: known[e["name"]] for e in entries if e["name"] in known}
 
     try:
         application, found = compose_component(root, base, published)
-    except (CatalogError, CompositionError) as exc:
+    except CompositionError as exc:
         print(f"cannot compose: {exc}", file=sys.stderr)
-        if not args.catalog:
-            print("  (no --catalog given: only --components were searched)", file=sys.stderr)
         return 1
     known.update(found)
 

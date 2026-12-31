@@ -315,7 +315,7 @@ class HttpModules:
     Its token **must** belong to that customer (the ``tid`` claim), otherwise the module
     would be installed in another customer's data. With one customer::
 
-        headers_for=lambda name, customer_id: tokens.headers_for(name)  # a TokenSource
+        headers_for=lambda name, customer_id: tokens.headers_for(name)
     """
 
     def __init__(

@@ -35,7 +35,9 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("files", nargs="+", type=Path)
-    parser.add_argument("--components", type=Path, help="catalog directory: <name>/component.yaml")
+    parser.add_argument(
+        "--components", type=Path, help="folder of manifests: <name>/component.yaml"
+    )
     parser.add_argument(
         "--check-files", action="store_true", help="check files referenced by component manifests"
     )

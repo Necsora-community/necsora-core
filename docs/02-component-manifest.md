@@ -30,7 +30,7 @@ runtime:
 | `license` | SPDX id | E.g. `AGPL-3.0-only` |
 | `repository` | URL | |
 | `maintainers` | list | `{ name, email }` |
-| `tags` | list | Keywords for the catalog |
+| `tags` | list | Keywords to search for |
 | `maturity` | enum | `experimental` · `beta` · `stable` · `deprecated` |
 
 ### `runtime` (required for service components)

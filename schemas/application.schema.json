@@ -46,7 +46,7 @@
           "version": { "$ref": "component.schema.json#/$defs/versionRange" },
           "source": {
             "type": "string",
-            "description": "Local path or git URL; if absent, the component is looked up in the catalog"
+            "description": "Local path or git URL; if absent, the component is looked up among the published components"
           },
           "replicas": { "type": "integer", "minimum": 1, "default": 1 },
           "bindings": {

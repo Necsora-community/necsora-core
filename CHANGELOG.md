@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Removed
+- Everything that talked to the Necsora catalog, which is retired: `TokenSource` and `TokenRequestError`, `necsora-deploy --catalog` (with `NECSORA_CATALOG_URL` and `NECSORA_CATALOG_TOKEN`) and the reusable workflow `report-deployment.yaml`
+
+### Upgrade
+Give `necsora-deploy` the manifests of the required components with `--components`, or require them with a local `source`. Remove the job or workflow that calls `report-deployment.yaml`. A program that used `TokenSource` must obtain its tokens from its identity provider.
+
 ## [0.13.0] - 2026-12-30
 
 ### Removed

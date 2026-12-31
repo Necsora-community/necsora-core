@@ -1,6 +1,6 @@
 """Validation rules of the Necsora conventions (schemas + naming and composition rules).
 
-Used by the CLI (`necsora-validate`), by CI and by the catalog.
+Used by the CLI (`necsora-validate`) and by CI.
 """
 
 from __future__ import annotations
@@ -256,7 +256,7 @@ def check_application(doc: dict, base: Path | None, catalog: Mapping[str, dict])
     """Validate an application manifest against ``catalog`` (component name -> manifest).
 
     Entries with a local ``source`` are resolved relative to ``base``; with ``base=None``
-    (e.g. inside the catalog service) they are reported as errors."""
+    they are reported as errors."""
     errors = schema_errors(doc, "application.schema.json")
     if errors:
         return errors
@@ -286,7 +286,7 @@ def check_application(doc: dict, base: Path | None, catalog: Mapping[str, dict])
         elif name in catalog:
             manifest = catalog[name]
         else:
-            errors.append(f"component '{name}': not found in the catalog")
+            errors.append(f"component '{name}': not found")
             continue
 
         if "version" in entry and not is_valid_range(entry["version"]):

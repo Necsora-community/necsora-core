@@ -36,7 +36,7 @@ gateway:
 
 ## Rules
 
-1. **Components**: the manifest of each one comes from a local `source`, from a folder of manifests or from the catalog, and satisfies `version`.
+1. **Components**: the manifest of each one comes from a local `source`, or from a folder of manifests, and satisfies `version`.
 2. **Resources**: each `requires.resources` entry is wired through `bindings` (name in the component → name in the deployment), else to the resource with the same name and type, else to the only one of that type.
 3. **Configuration**: `required` variables without a default are set in `config` or provided as a secret at deploy time (`secretRef`).
 4. **Events**: for every `consumes.events` entry with `required: true`, some deployed component publishes it.
